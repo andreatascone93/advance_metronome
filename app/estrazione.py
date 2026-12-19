@@ -48,7 +48,8 @@ _RE_RUMORE = re.compile(r"(www\.|https?:|\.(com|ru|org|net|it)\b|^(track|cd|trac
 
 def _rumore(t: str) -> bool:
     """Testo da non usare come titolo: indirizzi web, tracce del CD, numeri di pagina."""
-    return bool(_RE_RUMORE.search(_pulisci(t).replace(" ", "")))
+    t = _pulisci(t)
+    return bool(_RE_RUMORE.search(t.replace(" ", "")) or _RE_RUMORE.search(t) or re.match(r"^w{3}", t, re.I))
 
 
 def etichetta(t: str) -> str | None:
@@ -102,6 +103,11 @@ class Proposta:
     righi: int = 1
 
 
+def _stessa_altezza(a, b) -> bool:
+    """Righe dello stesso corpo di testo (un paragrafo non mescola titoli grandi e testo piccolo)."""
+    return max(a.altezza, b.altezza) <= min(a.altezza, b.altezza) * 1.4
+
+
 def _sovrapp_x(a0, a1, b0, b1) -> float:
     return max(0.0, min(a1, b1) - max(a0, b0)) / max(1.0, min(a1 - a0, b1 - b0))
 
@@ -123,13 +129,138 @@ def _leggi_etichetta(immagine, riquadro) -> str | None:
     return etichetta(testo) if testo else None
 
 
+def _dividi_righe(righe, inchiostro) -> list:
+    """Due titoli affiancati letti come una riga sola («Flamacue Flam paradiddle»): se nell'immagine
+    tra i due c'è un vuoto largo, divido la riga e assegno le parole in proporzione alla larghezza."""
+    import numpy as np
+    H, W = inchiostro.shape
+    risultato = []
+    for t in righe:
+        parole = t.testo.split()
+        if len(parole) < 2 or t.x1 - t.x0 < W * 0.2:
+            risultato.append(t)
+            continue
+        x0, x1 = max(0, int(t.x0)), min(W, int(t.x1) + 1)
+        zona = inchiostro[max(0, int(t.y0)):min(H, int(t.y1) + 1), x0:x1]
+        colonne = zona.sum(axis=0) > 0
+        soglia = max(t.altezza * 2.2, W * 0.035)
+        pezzi, inizio, vuoto = [], None, 0
+        for i, c in enumerate(colonne):
+            if c:
+                if inizio is None:
+                    inizio = i
+                elif vuoto > soglia:
+                    pezzi.append([inizio, i - vuoto])
+                    inizio = i
+                vuoto = 0
+                fine = i
+            elif inizio is not None:
+                vuoto += 1
+        if inizio is not None:
+            pezzi.append([inizio, fine + 1])
+        pezzi = [q for q in pezzi if q[1] - q[0] >= t.altezza * 0.8]   # via i puntini isolati
+        if len(pezzi) < 2:
+            risultato.append(t)
+            continue
+        # scelgo dove tagliare la frase in modo che ogni pezzo abbia circa la stessa larghezza per lettera
+        import itertools
+        import math
+        # colonne con inchiostro (non l'estensione): i buchi e le note vicine pesano meno
+        larghezze = [max(1, int(colonne[a:b].sum())) for a, b in pezzi]
+        k = len(pezzi)
+        if k > len(parole) or k > 6:
+            risultato.append(t)
+            continue
+        migliore, errore = None, None
+        for tagli in itertools.combinations(range(1, len(parole)), k - 1):
+            confini = (0, *tagli, len(parole))
+            gruppi_c = [parole[confini[i]:confini[i + 1]] for i in range(k)]
+            rapporti = [math.log(l / max(1, len(" ".join(g)))) for l, g in zip(larghezze, gruppi_c)]
+            e = max(rapporti) - min(rapporti)
+            if errore is None or e < errore:
+                migliore, errore = gruppi_c, e
+        if migliore is None or errore > math.log(2.2):
+            risultato.append(t)
+            continue
+        gruppi = migliore
+        for (a, b), g in zip(pezzi, gruppi):
+            risultato.append(ocr.Riga(" ".join(g), x0 + a, t.y0, x0 + b, t.y1, t.fiducia))
+    return risultato
+
+
+def _senza_rigo(p, righe, n_pagina: int) -> list:
+    """Pagine senza righi: propone come esercizi (da controllare) le fasce di note che non sono testo.
+    Serve per i ritmi scritti senza pentagramma, come negli esempi di piatto ride."""
+    import numpy as np
+    b = p.inchiostro
+    H, W = b.shape
+    # via i bordi scuri delle scansioni: colonne quasi tutte nere e i margini estremi
+    colonne_bordo = b.mean(axis=0) > 0.45
+    utile = b.copy()
+    utile[:, colonne_bordo] = False
+    utile[:, : int(W * 0.03)] = False
+    utile[:, int(W * 0.97):] = False
+    utile[: int(H * 0.02)] = False
+    utile[int(H * 0.98):] = False
+    # il testo (non musicale) non conta: lo tolgo prima di cercare le fasce
+    for t in righe:
+        if not musicale(t.testo) and t.fiducia >= 0.45:
+            utile[max(0, int(t.y0) - 2): int(t.y1) + 3, max(0, int(t.x0) - 2): int(t.x1) + 3] = False
+    profilo = utile.sum(axis=1)
+    piene = profilo >= 3
+    unione = max(6, int(H * 0.012))
+    fasce, y = [], 0
+    while y < H:
+        if not piene[y]:
+            y += 1
+            continue
+        y0 = y
+        vuoti = 0
+        while y < H and vuoti <= unione:
+            vuoti = 0 if piene[y] else vuoti + 1
+            y += 1
+        fasce.append((y0, y - vuoti))
+    proposte = []
+    for y0, y1 in fasce:
+        if y1 - y0 < H * 0.018:
+            continue
+        fascia = utile[y0:y1]
+        cols = np.flatnonzero(fascia.sum(axis=0) > 0)
+        if len(cols) == 0 or cols[-1] - cols[0] < W * 0.15:
+            continue
+        # una fascia di note ha inchiostro sparso su tutta la larghezza, non un blocco pieno (foto, disegni)
+        if fascia[:, cols[0]:cols[-1] + 1].mean() > 0.35:
+            continue
+        # le foto a retino hanno puntini su quasi ogni riga; le note solo gambi sparsi (e qualche trave)
+        copertura = np.median(fascia[:, cols[0]:cols[-1] + 1].mean(axis=1))
+        if copertura > 0.12 or y1 - y0 > H * 0.16:
+            continue
+        # e ha i gambi delle note: tratti verticali più alti delle lettere
+        corsa = np.zeros(W, dtype=np.int32)
+        massimo = np.zeros(W, dtype=np.int32)
+        for riga in fascia:
+            corsa = (corsa + 1) * riga
+            np.maximum(massimo, corsa, out=massimo)
+        if np.count_nonzero(massimo >= max(14, H * 0.016)) < 3:
+            continue
+        pr = Proposta(pagina=n_pagina, zona=[int(cols[0]), y0, int(cols[-1]) + 1, y1])
+        m = max(4, int(W * 0.008))
+        pr.riquadro = p.normalizza(max(0, pr.zona[0] - m), max(0, y0 - m), min(W, pr.zona[2] + m), min(H, y1 + m))
+        proposte.append(pr)
+    return proposte
+
+
 def analizza_pagina(img, n_pagina: int, leggi_testo: bool = True):
     """Restituisce (pagina analizzata, righe di testo, proposte) per una pagina."""
     p = pentagrammi.analizza(img)
-    righe = ocr.leggi(p.immagine) if leggi_testo and p.righi else []
+    righe = ocr.leggi(p.immagine) if leggi_testo else []
     for r in righe:
         r.testo = _pulisci(r.testo)
     W, H = p.larghezza, p.altezza
+    righe = _dividi_righe(righe, p.inchiostro)
+    if not p.righi:
+        # ritmi scritti senza rigo (solo note e travi): le fasce d'inchiostro che non sono testo
+        return p, righe, _senza_rigo(p, righe, n_pagina) if leggi_testo else []
 
     # 1. via i "righi" che in realtà sono testo (sottolineature, grassetti)
     tenuti = []
@@ -144,7 +275,7 @@ def analizza_pagina(img, n_pagina: int, leggi_testo: bool = True):
         tenuti.append(rg)
     p.righi = tenuti
     if not p.righi:
-        return p, righe, []
+        return p, righe, _senza_rigo(p, righe, n_pagina) if leggi_testo else []
 
     altezze_rigo = [max(rg.basso - rg.alto, rg.spazio * 4, 12) for rg in p.righi]
     alt_rigo = sorted(altezze_rigo)[len(altezze_rigo) // 2]
@@ -217,7 +348,7 @@ def analizza_pagina(img, n_pagina: int, leggi_testo: bool = True):
     # righe di un paragrafo (testo corrente): segnano un confine ma non danno titoli né rudimenti
     for t in liberi:
         vicine = [u for u in liberi if u is not t and abs(u.cy - t.cy) <= max(t.altezza, u.altezza) * 1.9
-                  and _sovrapp_x(u.x0, u.x1, t.x0, t.x1) > 0.5]
+                  and _sovrapp_x(u.x0, u.x1, t.x0, t.x1) > 0.5 and _stessa_altezza(u, t)]
         t.paragrafo = len(vicine) >= 2 or (len(vicine) == 1 and len(t.testo) >= 45)
     # l'ultima riga di un paragrafo è corta e ha una sola vicina: la riconosco perché continua
     # la frase della riga sopra (che non finisce con un punto) o perché comincia in minuscolo
@@ -228,7 +359,7 @@ def analizza_pagina(img, n_pagina: int, leggi_testo: bool = True):
             if t.paragrafo:
                 continue
             for u in liberi:
-                if not u.paragrafo or u.y0 >= t.y0:
+                if not u.paragrafo or u.y0 >= t.y0 or not _stessa_altezza(u, t):
                     continue
                 stacco = t.y0 - u.y1
                 if stacco > max(t.altezza, u.altezza) * 0.9 or abs(u.x0 - t.x0) > max(u.altezza * 1.5, W * 0.012):
@@ -259,8 +390,15 @@ def analizza_pagina(img, n_pagina: int, leggi_testo: bool = True):
         for t in liberi:
             if t.paragrafo or _rumore(t.testo) or len(t.testo) > 60:
                 continue
-            if t.x0 > rg.x0 + (rg.x1 - rg.x0) * 0.2 and t.x0 < rg.x1 - W * 0.1 and del_rigo_sotto(t, rg) \
-                    and not (t.x1 - t.x0 >= W * 0.12 and abs(t.cx - W / 2) < W * 0.08):
+            # un titolo centrato nella pagina è un'intestazione, a meno che accanto ci sia il titolo
+            # dell'esercizio di sinistra sulla stessa linea
+            affiancato = any(u is not t and not u.paragrafo and u.x1 < t.x0
+                             and min(t.y1, u.y1) - max(t.y0, u.y0) > 0.3 * min(t.altezza, u.altezza)
+                             for u in liberi)
+            centrato = t.x1 - t.x0 >= W * 0.12 and abs(t.cx - W / 2) < W * 0.08 and not affiancato
+            fine_rigo = max(rg.x1, rg.zona[2])
+            if t.x0 > rg.x0 + (rg.x1 - rg.x0) * 0.2 and t.x0 < fine_rigo - W * 0.1 and del_rigo_sotto(t, rg) \
+                    and not centrato:
                 if not any(abs(e[0] - t.x0) < W * 0.05 for e in etichette_rigo[i]):
                     etichette_rigo[i].append((t.x0, None, None))
 

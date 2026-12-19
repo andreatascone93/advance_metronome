@@ -147,3 +147,33 @@ def test_titoli_affiancati_separati():
     assert ocr.dividi_per_vuoti(vicine, 20, 1275) == [("Five-stroke roll", 100, 300)]
     # riquadri che coprono tutta la riga: niente divisione
     assert ocr.dividi_per_vuoti([("a", 0, 900), ("b", 0, 900)], 20, 1275) is None
+
+
+def test_riga_unita_divisa_dove_ce_il_vuoto():
+    import numpy as np
+    import estrazione
+    import ocr
+    ink = np.zeros((200, 1275), dtype=bool)
+    # «Flamacue» e «Flam paradiddle» lontani, con lettere fatte di tratti verticali
+    for x in range(100, 180, 6):
+        ink[50:70, x:x + 4] = True
+    for x in range(600, 750, 6):
+        ink[50:70, x:x + 4] = True
+    riga = ocr.Riga("Flamacue Flam paradiddle", 100, 48, 750, 72, 1.0)
+    divise = estrazione._dividi_righe([riga], ink)
+    assert [d.testo for d in divise] == ["Flamacue", "Flam paradiddle"]
+    assert divise[1].x0 >= 600
+
+
+def test_ritmi_senza_rigo():
+    """Note con gambi senza pentagramma (es. pattern del piatto) diventano proposte da controllare."""
+    import estrazione
+    img = Image.new("L", (1275, 1650), 255)
+    d = ImageDraw.Draw(img)
+    for y in (300, 900):
+        for x in range(150, 1100, 90):
+            d.ellipse([x, y + 30, x + 14, y + 40], fill=0)
+            d.rectangle([x + 13, y, x + 15, y + 36], fill=0)
+        d.rectangle([163, y, 1100, y + 5], fill=0)   # trave
+    _, _, proposte = estrazione.analizza_pagina(img, 1, leggi_testo=True)
+    assert len(proposte) == 2

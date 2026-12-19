@@ -216,8 +216,12 @@ _RE_INVITO = re.compile(r"^(?:(?:click|tap)\s+here\s+(?:to\s+)?|download\s+|scar
 
 
 def _bello(t: str) -> str:
+    import html
+    t = html.unescape(html.unescape(t))   # «&amp;amp;» di WordPress
     t = re.sub(r"\(?\bpdf\b\)?", " ", t, flags=re.I).replace('"', " ").replace("“", " ").replace("”", " ")
     t = re.sub(r"\s+", " ", t).strip(" :-–—'!.,")
+    # «Introduction from» (il resto del titolo stava fuori dal link)
+    t = re.sub(r"\s+(?:from|of|to|for|by|da|di|per)$", "", t, flags=re.I)
     lettere = [c for c in t if c.isalpha()]
     if lettere and sum(c.isupper() for c in lettere) > len(lettere) * 0.8:
         t = t.title()
@@ -231,10 +235,10 @@ def _titolo(testo_link: str, titolo_pagina: str, url: str) -> tuple[str, int]:
     t = re.sub(r"\s+", " ", testo_link or "").strip()
     file = nome_da_url(url)
     file_parlante = len(re.findall(r"[A-Za-z]{3,}", file)) >= 2
-    # «Music Notation Here»: il link rimanda a un altro file della pagina, il nome del file dice di più
-    if re.search(r"\b(here|qui)\b", t, re.I) and not _RE_INVITO.match(t) and file_parlante:
-        return file[:140], 1
     t = _bello(_RE_INVITO.sub("", t))
+    # «Download Music Notation Here»: il link rimanda a un altro file, il nome del file dice di più
+    if re.search(r"\b(here|qui)\b", t, re.I) and file_parlante:
+        return file[:140], 1
     if t and not _RE_TESTO_VUOTO.match(t):
         # «Rudiments» quando la pagina si chiama «International Drum Rudiments»: meglio il titolo della pagina
         parole_pagina = set(classifica.normalizza(titolo_pagina or "").split())

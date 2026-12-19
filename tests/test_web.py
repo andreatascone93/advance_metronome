@@ -93,6 +93,9 @@ def test_titoli_dei_link():
         "Lesson 5 From A Fresh Approach"
     assert t("Music Notation Here", "Lesson 09: Music Notation", "https://a.it/Lesson-3-Rock-Star.pdf") == \
         "Lesson 3 Rock Star"
+    assert t("Download Music Notation Here", "Lesson 09", "https://a.it/Lesson-3-Rock-Star.pdf") == "Lesson 3 Rock Star"
+    assert t("Click here to download the Introduction from", "Lessons: 01", "https://a.it/FA-Intro.pdf") == "Introduction"
+    assert t("Download Lessons 1 &amp;amp; 2", "", "x.pdf") == "Lessons 1 & 2"
 
 
 def test_catalogo_ricerca_download(client, sito):
