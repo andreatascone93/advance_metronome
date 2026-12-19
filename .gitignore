@@ -1,0 +1,15 @@
+# Dati personali: restano sul Mac, mai nel repository (che è pubblico)
+Libreria/
+dati/
+logs/
+impostazioni.json
+*.app/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# macOS
+.DS_Store
