@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macro.html" import icon, chip_categoria %}
+{% block titolo %}Rudimenti · {{ nome_app }}{% endblock %}
+{% block contenuto %}
+<div class="pagina">
+  <div class="intestazione">
+    <div class="titoli">
+      <span class="sopratitolo">40 rudimenti PAS</span>
+      <h1>Rudimenti</h1>
+      <p class="sottotitolo">I 40 rudimenti internazionali della Percussive Arts Society. Collega un esercizio a un rudimento
+        dal lettore e lo ritrovi qui. Gli sviluppi di ogni rudimento arriveranno con le variazioni.</p>
+    </div>
+  </div>
+
+  <div class="contatori">
+    <a class="contatore" href="/esercizi?categoria=Rudimenti"><span class="numero">{{ n_esercizi_rud }}</span><span>esercizi nella categoria Rudimenti</span></a>
+    <a class="contatore" href="/?categoria=Rudimenti"><span class="numero">{{ libri|length }}</span><span>libri di rudimenti</span></a>
+  </div>
+
+  <div class="famiglie">
+    {% for famiglia, voci in famiglie %}
+    <section class="riquadro famiglia fam-{{ loop.index }}">
+      <h2>{{ famiglia }}</h2>
+      <ol class="elenco-rudimenti">
+        {% for r, n in voci %}
+        <li>
+          <a href="/esercizi?rudimento={{ r.nome|urlencode }}" class="{{ 'con' if n else 'senza' }}">
+            <span class="num">{{ r.numero }}</span><span class="nome">{{ r.nome }}</span>
+            {% if n %}<span class="conta">{{ n }}</span>{% endif %}
+          </a>
+        </li>
+        {% endfor %}
+      </ol>
+    </section>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

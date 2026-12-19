@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% from "_macro.html" import icon, chip_categoria %}
+{% block titolo %}{{ libro.titolo }} · {{ nome_app }}{% endblock %}
+{% block classe_body %}pagina-lettore{% endblock %}
+{% block contenuto %}
+<div class="lettore">
+  <div class="testata-libro">
+    <a href="/?categoria={{ libro.categoria }}" class="btn leggero piccolo" title="Torna alla libreria">{{ icon('indietro') }}Libreria</a>
+    <h1 id="titolo-libro" title="Clic per rinominare">{{ libro.titolo }}</h1>
+    <label class="scelta-cat">{{ icon('cartella') }}
+      <select id="categoria-libro" aria-label="Categoria del libro">
+        {% for c in categorie %}<option value="{{ c }}" {{ 'selected' if c == libro.categoria }}>{{ c }}</option>{% endfor %}
+      </select>
+    </label>
+    <button type="button" class="btn leggero piccolo" id="togli-libro" title="Sposta il libro in Libreria/_Rimossi">{{ icon('cestino') }}Togli</button>
+  </div>
+
+  <div class="corpo-lettore">
+    <section class="vista">
+      <div class="strumenti">
+        <div class="gruppo">
+          <button type="button" class="btn icona" id="prec" title="Pagina precedente (←)">{{ icon('sinistra') }}</button>
+          <label class="num-pagina"><input type="number" id="pagina" min="1" value="1" inputmode="numeric"> <span>/ <b id="totale">{{ libro.pagine or '…' }}</b></span></label>
+          <button type="button" class="btn icona" id="succ" title="Pagina successiva (→)">{{ icon('destra') }}</button>
+        </div>
+        <div class="gruppo">
+          <button type="button" class="btn icona" id="zoom-meno" title="Rimpicciolisci">{{ icon('zoom-meno') }}</button>
+          <button type="button" class="btn icona" id="zoom-adatta" title="Adatta alla larghezza">{{ icon('adatta') }}</button>
+          <button type="button" class="btn icona" id="zoom-piu" title="Ingrandisci">{{ icon('zoom-piu') }}</button>
+        </div>
+        <button type="button" class="btn tasto-segna" id="segna" aria-pressed="false" title="Trascina sulla pagina per segnare un esercizio (S)">{{ icon('riquadro') }}Segna esercizio</button>
+      </div>
+      <div class="foglio-scorri" id="scorri">
+        <div class="foglio" id="foglio">
+          <div class="attesa-pdf" id="attesa">Apro il PDF…</div>
+          <div class="sovrapposto" id="sovrapposto"></div>
+        </div>
+      </div>
+      <div class="suggerimento" id="suggerimento" hidden>Trascina un riquadro attorno all'esercizio. <kbd>Esc</kbd> per annullare.</div>
+    </section>
+
+    <aside class="pannello" id="pannello">
+      <div id="pannello-elenco">
+        <div class="pannello-testa">
+          <h2>Esercizi <span class="conta" id="n-esercizi">{{ libro.n_esercizi }}</span></h2>
+        </div>
+        <p class="aiuto" id="aiuto-vuoto" {{ 'hidden' if libro.n_esercizi }}>Premi <b>Segna esercizio</b> e trascina un riquadro sulla pagina
+          attorno a un esercizio: lo ritrovi poi in <a href="/esercizi">Esercizi</a> e potrai usarlo nelle sessioni di studio.</p>
+        <ol class="elenco-esercizi" id="elenco"></ol>
+      </div>
+
+      <form id="modulo" class="modulo" hidden autocomplete="off">
+        <div class="pannello-testa">
+          <h2 id="modulo-titolo">Nuovo esercizio</h2>
+          <button type="button" class="btn icona leggero" id="modulo-chiudi" title="Chiudi">{{ icon('chiudi') }}</button>
+        </div>
+        <div class="anteprima"><canvas id="anteprima"></canvas></div>
+        <button type="button" class="btn leggero piccolo" id="ridisegna">{{ icon('riquadro') }}Ridisegna il riquadro</button>
+
+        <label class="campo"><span>Titolo</span><input type="text" name="titolo" placeholder="Es. Paradiddle, esercizio 12"></label>
+
+        <div class="campo"><span>Categoria</span>
+          <div class="segmenti piccoli larghi">
+            <label><input type="radio" name="categoria" value="">Come il libro</label>
+            {% for c in categorie %}<label><input type="radio" name="categoria" value="{{ c }}"><span class="pallino cat-{{ c|lower }}"></span>{{ c }}</label>{% endfor %}
+          </div>
+        </div>
+
+        <label class="campo"><span>Rudimento <i>(facoltativo)</i></span>
+          <select name="rudimento">
+            <option value="">Nessuno</option>
+            {% for famiglia, nomi in rudimenti %}
+            <optgroup label="{{ famiglia }}">{% for n in nomi %}<option>{{ n }}</option>{% endfor %}</optgroup>
+            {% endfor %}
+          </select>
+        </label>
+
+        <label class="campo"><span>Etichette <i>(separate da virgole)</i></span>
+          <input type="text" name="etichette" placeholder="Es. sedicesimi, accenti, mano sinistra" list="lista-etichette">
+          <datalist id="lista-etichette">{% for t, n in etichette %}<option value="{{ t }}">{% endfor %}</datalist>
+        </label>
+        {% if etichette %}
+        <div class="suggeriti" id="suggeriti">{% for t, n in etichette[:12] %}<button type="button" class="chip">{{ t }}</button>{% endfor %}</div>
+        {% endif %}
+
+        <label class="campo"><span>Note</span><textarea name="note" rows="3" placeholder="Come studiarlo, a che tempo, cosa curare…"></textarea></label>
+
+        <div class="azioni">
+          <button type="submit" class="btn primario">{{ icon('spunta') }}Salva</button>
+          <button type="button" class="btn" id="annulla">Annulla</button>
+          <button type="button" class="btn leggero pericolo" id="elimina" hidden>{{ icon('cestino') }}Elimina</button>
+        </div>
+      </form>
+    </aside>
+  </div>
+</div>
+<script type="application/json" id="dati-libro">{{ libro|tojson }}</script>
+{% endblock %}
+{% block script %}
+<script type="module" src="/static/lettore.js?v={{ v }}"></script>
+{% endblock %}

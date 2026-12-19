@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "_macro.html" import icon, chip_categoria %}
+{% block titolo %}Esercizi · {{ nome_app }}{% endblock %}
+{% block contenuto %}
+<div class="pagina larga">
+  <div class="intestazione">
+    <div class="titoli">
+      <span class="sopratitolo">Segnati sui libri</span>
+      <h1>{% if rudimento %}{{ rudimento }}{% elif filtro %}Esercizi · {{ filtro }}{% else %}Esercizi{% endif %}</h1>
+      <p class="sottotitolo">Tutti gli esercizi che hai segnato nei PDF. Da qui li sceglierai per le sessioni di studio.</p>
+    </div>
+  </div>
+
+  <form class="filtri" method="get" action="/esercizi">
+    <div class="segmenti">
+      <label><input type="radio" name="categoria" value="" {{ 'checked' if not filtro }} onchange="this.form.submit()">Tutti</label>
+      {% for c in categorie %}
+      <label><input type="radio" name="categoria" value="{{ c }}" {{ 'checked' if filtro == c }} onchange="this.form.submit()"><span class="pallino cat-{{ c|lower }}"></span>{{ c }}</label>
+      {% endfor %}
+    </div>
+    <label class="cerca">{{ icon('cerca') }}<input type="search" name="q" value="{{ q }}" placeholder="Cerca per titolo, libro, nota…"></label>
+    <select name="etichetta" onchange="this.form.submit()" aria-label="Etichetta">
+      <option value="">Tutte le etichette</option>
+      {% for t, n in etichette %}<option value="{{ t }}" {{ 'selected' if etichetta and etichetta|lower == t|lower }}>{{ t }} ({{ n }})</option>{% endfor %}
+    </select>
+    <select name="rudimento" onchange="this.form.submit()" aria-label="Rudimento">
+      <option value="">Tutti i rudimenti</option>
+      {% for famiglia, nomi in rudimenti %}
+      <optgroup label="{{ famiglia }}">{% for n in nomi %}<option {{ 'selected' if rudimento == n }}>{{ n }}</option>{% endfor %}</optgroup>
+      {% endfor %}
+    </select>
+    {% if filtro or etichetta or rudimento or q %}<a class="btn leggero piccolo" href="/esercizi">{{ icon('chiudi') }}Togli i filtri</a>{% endif %}
+  </form>
+
+  {% if esercizi %}
+  <div class="griglia-esercizi">
+    {% for e in esercizi %}
+    <a class="scheda esercizio" href="/libro/{{ e.libro }}?es={{ e.id }}" data-libro="{{ e.libro }}" data-id="{{ e.id }}"
+       data-pagina="{{ e.pagina }}" data-riquadro="{{ e.riquadro|tojson }}" data-immagine="{{ 1 if e.immagine else 0 }}">
+      <div class="ritaglio">
+        {% if e.immagine %}<img src="/libri/{{ e.libro }}/esercizi/{{ e.id }}.png" alt="" loading="lazy">{% else %}<canvas></canvas>{% endif %}
+      </div>
+      <div class="corpo">
+        <h3>{{ e.titolo }}</h3>
+        <div class="fonte">{{ e.libro_titolo }} · pag. {{ e.pagina }}</div>
+        <div class="riga-badge">
+          {{ chip_categoria(e.categoria_effettiva) }}
+          {% if e.rudimento %}<span class="badge b-limone">{{ e.rudimento }}</span>{% endif %}
+          {% for t in e.etichette %}<span class="chip">{{ t }}</span>{% endfor %}
+        </div>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="vuoto">
+    {% if filtro or etichetta or rudimento or q %}
+    <h3>Nessun esercizio con questi filtri</h3>
+    <p><a href="/esercizi">Mostra tutti gli esercizi</a></p>
+    {% else %}
+    <h3>Ancora nessun esercizio segnato</h3>
+    <p>Apri un libro dalla <a href="/">Libreria</a>, premi <b>Segna esercizio</b> e trascina un riquadro attorno all'esercizio.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block script %}
+<script type="module">
+import { api, apriPdf, inBlob, ritaglio } from "/static/comune.js?v={{ v }}";
+// Ritagli mancanti (per esempio esercizi segnati da un'altra versione): li disegno e li salvo.
+for (const s of document.querySelectorAll('.scheda.esercizio[data-immagine="0"]')) {
+  try {
+    const pdf = await apriPdf(s.dataset.libro);
+    const c = await ritaglio(pdf, +s.dataset.pagina, JSON.parse(s.dataset.riquadro), 1400);
+    const tela = s.querySelector("canvas");
+    tela.width = c.width; tela.height = c.height;
+    tela.getContext("2d").drawImage(c, 0, 0);
+    api("PUT", `/api/libri/${s.dataset.libro}/esercizi/${s.dataset.id}/immagine`, await inBlob(c)).catch(() => {});
+  } catch (e) { /* resta vuoto */ }
+}
+</script>
+{% endblock %}

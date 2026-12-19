@@ -1,0 +1,4 @@
+pdf.js 6.5.438 (build "legacy" del pacchetto npm pdfjs-dist), licenza Apache-2.0: https://github.com/mozilla/pdf.js
+I file .mjs sono rinominati in .js perché il server li mandi sempre come JavaScript.
+Solo quello che serve al lettore: lettore, worker, font standard, decodificatori wasm per immagini
+JBIG2/JPEG2000 (frequenti nelle scansioni) e profili colore.
