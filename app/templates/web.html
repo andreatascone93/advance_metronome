@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% from "_macro.html" import icon, chip_categoria %}
+{% block titolo %}PDF dal web · {{ nome_app }}{% endblock %}
+{% block contenuto %}
+<div class="pagina pagina-web">
+  <div class="intestazione">
+    <div class="titoli">
+      <span class="sopratitolo">Lezioni gratuite</span>
+      <h1>PDF dal web</h1>
+      <p class="sottotitolo">Rudimenti e groove che i siti ufficiali (PAS, Vic Firth, Zildjian) mettono a disposizione gratis.
+        L'app raccoglie i PDF delle loro pagine didattiche, li divide per rudimento e genere e li scarica nella libreria.
+        Sono materiali per lo studio personale: usali come chiedono i siti che li pubblicano.</p>
+    </div>
+  </div>
+
+  <section class="riquadro fonti-web">
+    <div class="testa-sezione">
+      <h2>Fonti</h2>
+      <div class="azioni">
+        <button type="button" class="btn primario" id="aggiorna">{{ icon('cerca') }}<span id="aggiorna-testo">Cerca i PDF nelle fonti scelte</span></button>
+      </div>
+    </div>
+    <div class="avanzamento" id="avanzamento" hidden>
+      <div class="barra"><i id="barra-avanzamento"></i></div>
+      <span id="testo-avanzamento">Preparo…</span>
+      <button type="button" class="btn leggero piccolo" id="ferma">{{ icon('stop') }}Ferma</button>
+    </div>
+    <ul class="elenco-fonti" id="elenco-fonti">
+      {% for f in fonti %}
+      <li class="fonte" data-id="{{ f.id }}">
+        <label class="spunta-fonte"><input type="checkbox" class="scelta-fonte" value="{{ f.id }}" checked></label>
+        <div class="testo-fonte">
+          <b>{{ f.nome }}</b>
+          <span>{{ f.descrizione }}</span>
+          <span class="stato-fonte">
+            {{ chip_categoria(f.categoria) }}
+            {% if f.aggiornato %}{{ f.n }} PDF · controllata il {{ f.aggiornato[8:10] }}/{{ f.aggiornato[5:7] }}/{{ f.aggiornato[:4] }}{% else %}non ancora controllata{% endif %}
+            {% if f.errori %}<span class="errore-fonte" title="{{ f.errori|join('\n') }}">· non raggiunta</span>{% endif %}
+          </span>
+        </div>
+        <a class="btn leggero piccolo" href="{{ f.indirizzo }}" target="_blank" rel="noopener">Apri il sito</a>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="riquadro indirizzo-web">
+    <h2>Da un indirizzo</h2>
+    <p class="aiuto">Hai trovato una lezione gratuita altrove? Incolla l'indirizzo del PDF o della pagina che lo contiene.</p>
+    <form class="riga-indirizzo" id="form-indirizzo">
+      <input type="text" id="indirizzo" placeholder="https://…" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url">
+      <button type="submit" class="btn">{{ icon('cerca') }}Trova i PDF</button>
+    </form>
+  </section>
+
+  <section class="catalogo-web">
+    <div class="filtri filtri-web">
+      <label class="cerca">{{ icon('cerca') }}<input type="search" id="q" placeholder="Cerca: paradiddle, funk, swing…"></label>
+      <select id="f-categoria" aria-label="Categoria">
+        <option value="">Tutte le categorie</option>
+        {% for c in categorie %}<option>{{ c }}</option>{% endfor %}
+      </select>
+      <select id="f-genere" aria-label="Genere">
+        <option value="">Tutti i generi</option>
+        {% for g in generi %}<option>{{ g }}</option>{% endfor %}
+      </select>
+      <select id="f-rudimento" aria-label="Rudimento">
+        <option value="">Tutti i rudimenti</option>
+        {% for famiglia, nomi in rudimenti %}<optgroup label="{{ famiglia }}">{% for n in nomi %}<option>{{ n }}</option>{% endfor %}</optgroup>{% endfor %}
+      </select>
+    </div>
+    <p class="aiuto" id="conta-voci"></p>
+    <ul class="voci-web" id="voci-web"></ul>
+    <p class="aiuto vuoto-web" id="vuoto-web" hidden>Ancora nessun PDF: scegli le fonti e premi «Cerca i PDF nelle fonti scelte».</p>
+  </section>
+</div>
+
+<template id="modello-voce">
+  <li class="voce-web">
+    <div class="testo-voce">
+      <b class="titolo-voce"></b>
+      <span class="origine-voce"></span>
+      <span class="badge-voce"></span>
+    </div>
+    <div class="azioni-voce">
+      <select class="categoria-voce" aria-label="Categoria in cui scaricarlo">
+        {% for c in categorie %}<option>{{ c }}</option>{% endfor %}
+      </select>
+      <button type="button" class="btn primario piccolo scarica">{{ icon('scarica') }}Scarica</button>
+      <a class="btn leggero piccolo apri-libro" hidden>{{ icon('libri') }}Nella libreria</a>
+    </div>
+  </li>
+</template>
+
+<script type="application/json" id="dati-voci">{{ voci|tojson }}</script>
+<script type="application/json" id="dati-lavoro">{{ lavoro|tojson }}</script>
+{% endblock %}
+{% block script %}
+<script type="module" src="/static/web.js?v={{ v }}"></script>
+{% endblock %}

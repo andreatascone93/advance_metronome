@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% from "_macro.html" import icon, chip_categoria %}
+{% block titolo %}Libreria · {{ nome_app }}{% endblock %}
+{% block contenuto %}
+<div class="pagina">
+  <div class="intestazione">
+    <div class="titoli">
+      <span class="sopratitolo">I tuoi metodi</span>
+      <h1>Libreria</h1>
+      <p class="sottotitolo">I PDF di esercizi, divisi tra pad, set e rudimenti. Apri un libro per segnare gli esercizi sulle pagine.</p>
+    </div>
+    <div class="azioni-testa">
+      <a class="btn" href="/web">{{ icon('scarica') }}PDF gratuiti dal web</a>
+      <button type="button" class="btn primario" id="apri-aggiungi">{{ icon('piu') }}Aggiungi PDF</button>
+    </div>
+  </div>
+
+  <div class="segmenti" role="tablist">
+    <a href="/" class="{{ 'on' if not filtro }}">Tutti <span class="n">{{ libri|length }}</span></a>
+    {% for c in categorie %}
+    <a href="/?categoria={{ c }}" class="{{ 'on' if filtro == c }}"><span class="pallino cat-{{ c|lower }}"></span>{{ c }}
+      <span class="n">{{ libri|selectattr('categoria', 'equalto', c)|list|length }}</span></a>
+    {% endfor %}
+  </div>
+
+  <div class="zona" id="zona" hidden>
+    <div class="zona-testo">
+      <b>Trascina qui i PDF</b> oppure <label class="link-file">scegli dal Mac<input type="file" id="scegli-file" accept="application/pdf,.pdf" multiple hidden></label>
+    </div>
+    <div class="zona-cat">
+      <span>Mettili in</span>
+      <div class="segmenti piccoli" id="cat-import">
+        {% for c in categorie %}
+        <label><input type="radio" name="cat-import" value="{{ c }}" {{ 'checked' if (filtro or 'Pad') == c }}><span class="pallino cat-{{ c|lower }}"></span>{{ c }}</label>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="avanzamento" id="avanzamento" hidden><div class="barra"><div></div></div><span></span></div>
+  </div>
+
+  {% set visibili = libri if not filtro else libri|selectattr('categoria', 'equalto', filtro)|list %}
+  {% if visibili %}
+  <div class="griglia-libri">
+    {% for l in visibili %}
+    <a class="scheda libro" href="/libro/{{ l.id }}" data-id="{{ l.id }}" data-copertina="{{ 1 if l.copertina else 0 }}">
+      <div class="copertina">
+        {% if l.copertina %}<img src="/libri/{{ l.id }}/copertina.jpg" alt="" loading="lazy">
+        {% else %}<canvas></canvas><span class="attesa">Apro il PDF…</span>{% endif %}
+      </div>
+      <div class="corpo">
+        <h3>{{ l.titolo }}</h3>
+        <div class="riga-badge">
+          {{ chip_categoria(l.categoria) }}
+          {% if l.pagine %}<span class="badge b-neutro">{{ l.pagine }} pag.</span>{% endif %}
+          <span class="badge {{ 'b-menta' if l.n_esercizi else 'b-neutro' }}">{{ l.n_esercizi }} esercizi</span>
+        </div>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="vuoto">
+    <h3>{{ 'Nessun libro in ' ~ filtro if filtro else 'La libreria è vuota' }}</h3>
+    <p>Aggiungi i PDF dei tuoi metodi con il pulsante <b>Aggiungi PDF</b>, oppure copiali nella cartella
+      <code>Libreria/{{ filtro or 'Pad' }}</code> sul Mac.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block script %}
+<script type="module">
+import { disegnaCopertina, mandaFile, toast } from "/static/comune.js?v={{ v }}";
+
+// Copertine: la prima volta le disegna pdf.js e le salva nella cartella del libro.
+const daFare = [...document.querySelectorAll('.scheda.libro[data-copertina="0"]')];
+for (const scheda of daFare) {
+  try {
+    await disegnaCopertina(scheda.dataset.id, scheda.querySelector("canvas"));
+    scheda.querySelector(".attesa")?.remove();
+  } catch (e) {
+    scheda.querySelector(".attesa").textContent = "Non riesco ad aprire il PDF";
+  }
+}
+
+// Aggiunta dei PDF
+const zona = document.getElementById("zona");
+document.getElementById("apri-aggiungi").addEventListener("click", () => { zona.hidden = !zona.hidden; });
+const categoriaScelta = () => document.querySelector('input[name="cat-import"]:checked').value;
+
+async function carica(files) {
+  const pdf = [...files].filter(f => f.name.toLowerCase().endsWith(".pdf"));
+  if (!pdf.length) { toast("Servono file PDF"); return; }
+  const av = document.getElementById("avanzamento");
+  av.hidden = false;
+  for (let i = 0; i < pdf.length; i++) {
+    av.querySelector("span").textContent = `Copio ${pdf[i].name} (${i + 1} di ${pdf.length})…`;
+    try {
+      await mandaFile(pdf[i], categoriaScelta(), p => av.querySelector(".barra div").style.width = `${p * 100}%`);
+    } catch (e) { toast(e.message); }
+  }
+  location.href = "/?categoria=" + encodeURIComponent(categoriaScelta());
+}
+document.getElementById("scegli-file").addEventListener("change", e => carica(e.target.files));
+for (const ev of ["dragenter", "dragover"]) document.addEventListener(ev, e => {
+  e.preventDefault(); zona.hidden = false; zona.classList.add("sopra");
+});
+document.addEventListener("dragleave", e => { if (!e.relatedTarget) zona.classList.remove("sopra"); });
+document.addEventListener("drop", e => { e.preventDefault(); zona.classList.remove("sopra"); carica(e.dataTransfer.files); });
+</script>
+{% endblock %}

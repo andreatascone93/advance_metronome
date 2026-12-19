@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% from "_macro.html" import icon %}
+{% block titolo %}Impostazioni · {{ nome_app }}{% endblock %}
+{% block contenuto %}
+<div class="pagina">
+  <div class="intestazione">
+    <div class="titoli">
+      <span class="sopratitolo">Mac, iPad e microfono</span>
+      <h1>Impostazioni</h1>
+    </div>
+  </div>
+
+  <section class="riquadro impostazione">
+    <h2>{{ icon('microfono') }}Microfono per l'analisi dei colpi</h2>
+    <p class="aiuto piccolo">Le misure valgono per il dispositivo che stai usando adesso (Mac e iPad si calibrano separatamente).</p>
+
+    <h3>1. Sensibilità</h3>
+    <p>Accendi la prova e suona qualche colpo sul pad, piano e forte. Ogni colpo deve contare una volta sola; i rumori della stanza no.</p>
+    <div class="riga-prova">
+      <button type="button" class="btn" id="prova-mic">{{ icon('microfono') }}<span>Prova il microfono</span></button>
+      <div class="livello largo"><div id="prova-livello"></div><i id="prova-soglia"></i></div>
+      <span class="conta-colpi" id="prova-colpi">0 colpi</span>
+    </div>
+    <label class="campo"><span>Sensibilità <i id="valore-soglia"></i></span>
+      <input type="range" id="soglia" min="0" max="100" step="1"></label>
+
+    <h3>2. Latenza</h3>
+    <p>Il suono impiega qualche millisecondo per uscire dagli altoparlanti e tornare dal microfono. Togli le cuffie, alza un po' il volume
+      e premi <b>Calibra</b>: l'app suona 10 click e misura il ritardo. Poi per suonare rimetti le cuffie (con fili: quelle Bluetooth aggiungono ritardo).</p>
+    <div class="riga-prova">
+      <button type="button" class="btn primario" id="calibra">{{ icon('metronomo') }}Calibra</button>
+      <label class="campo in-linea"><span>Latenza</span><input type="number" id="latenza" step="0.5" min="0" max="500"> ms</label>
+      <span id="esito-calibra" class="aiuto piccolo"></span>
+    </div>
+  </section>
+
+  <section class="riquadro impostazione">
+    <h2>{{ icon('ipad') }}iPad</h2>
+    <label class="interruttore"><input type="checkbox" id="accesso-ipad" {{ 'checked' if imp.accesso_ipad }}><span></span>
+      <b>Apri l'app dall'iPad sulla Wi-Fi di casa</b></label>
+    <p class="aiuto piccolo">Vale dal prossimo avvio dell'app.
+      {% if indirizzi_ipad %}Indirizzo: {% for i in indirizzi_ipad %}<code>{{ i }}</code> {% endfor %}{% endif %}</p>
+
+    <h3>Microfono sull'iPad (indirizzo sicuro)</h3>
+    <p>Safari sull'iPad usa il microfono solo con un indirizzo <b>https</b>. Con Tailscale (lo stesso che usi per Postilla) l'app
+      ottiene un indirizzo sicuro sulla porta 8443, raggiungibile dall'iPad con Tailscale acceso.</p>
+    <div class="riga-prova" id="tailscale">
+      <span class="aiuto piccolo" id="ts-stato">Controllo Tailscale…</span>
+      <button type="button" class="btn" id="ts-attiva" hidden>Attiva l'indirizzo sicuro</button>
+      <button type="button" class="btn leggero" id="ts-disattiva" hidden>Disattiva</button>
+    </div>
+  </section>
+
+  <section class="riquadro impostazione">
+    <h2>{{ icon('cartella') }}Dove stanno i dati</h2>
+    <p>Libreria, esercizi e registro sono nella cartella <code>{{ cartella }}</code> (il registro in <code>_Studio</code>).
+      I libri tolti finiscono in <code>_Rimossi</code>: l'app non cancella mai un PDF.</p>
+  </section>
+</div>
+{% endblock %}
+{% block script %}
+<script type="module">
+import { api, toast } from "/static/comune.js?v={{ v }}";
+import { Motore } from "/static/metronomo.js?v={{ v }}";
+import { Microfono, calibra, microfonoDisponibile, preferenze } from "/static/microfono.js?v={{ v }}";
+const $ = id => document.getElementById(id);
+const motore = new Motore();
+motore.volume = +(localStorage.getItem("volume") || 0.8);
+
+// sensibilità: cursore 0..100 ↔ soglia logaritmica 0.003..0.15 (a destra più sensibile)
+const daCursore = v => 0.15 * Math.pow(0.003 / 0.15, v / 100);
+const aCursore = s => Math.round(100 * Math.log(s / 0.15) / Math.log(0.003 / 0.15));
+$("soglia").value = aCursore(preferenze().soglia);
+const mostraSoglia = () => {
+  const s = daCursore(+$("soglia").value);
+  $("valore-soglia").textContent = `(${$("soglia").value}%)`;
+  $("prova-soglia").style.left = `${Math.min(100, Math.max(0, (20 * Math.log10(s) + 60) / 60 * 100))}%`;
+  return s;
+};
+mostraSoglia();
+let mic = null, colpi = 0;
+$("soglia").oninput = () => { const s = mostraSoglia(); localStorage.setItem("soglia_colpi", s); mic?.imposta({ soglia: s }); };
+
+$("prova-mic").onclick = async () => {
+  if (mic) { mic.ferma(); mic = null; $("prova-mic").querySelector("span").textContent = "Prova il microfono"; return; }
+  try {
+    mic = new Microfono();
+    mic.suLivello = l => $("prova-livello").style.width = `${Math.min(100, Math.max(0, (20 * Math.log10(l.picco + 1e-6) + 60) / 60 * 100))}%`;
+    mic.suColpo = () => { colpi++; $("prova-colpi").textContent = `${colpi} colpi`; $("prova-colpi").classList.remove("lampo"); void $("prova-colpi").offsetWidth; $("prova-colpi").classList.add("lampo"); };
+    await mic.avvia(await motore.prepara(), { soglia: daCursore(+$("soglia").value) });
+    $("prova-mic").querySelector("span").textContent = "Ferma la prova";
+  } catch (e) { mic = null; toast(e.name === "NotAllowedError" ? "Permesso per il microfono negato" : e.message, 5000); }
+};
+
+$("latenza").value = preferenze().calibrato ? preferenze().latenzaMs : "";
+$("latenza").placeholder = "non calibrata";
+$("latenza").onchange = e => { if (e.target.value === "") localStorage.removeItem("latenza_ms"); else localStorage.setItem("latenza_ms", +e.target.value); toast("Latenza salvata"); };
+$("calibra").onclick = async () => {
+  if (!microfonoDisponibile()) { toast("Il microfono non è disponibile qui"); return; }
+  if (mic) { mic.ferma(); mic = null; $("prova-mic").querySelector("span").textContent = "Prova il microfono"; }
+  $("calibra").disabled = true;
+  $("esito-calibra").textContent = "Ascolto i click…";
+  try {
+    const r = await calibra(motore, { suAvanzamento: p => $("esito-calibra").textContent = `Ascolto i click… ${Math.round(p * 100)}%` });
+    localStorage.setItem("latenza_ms", r.latenzaMs);
+    $("latenza").value = r.latenzaMs;
+    $("esito-calibra").textContent = `Fatto: ${r.latenzaMs} ms (${r.sentiti} click su 10, variazione ${r.dispersione.toFixed(1)} ms).` +
+      (r.dispersione > 5 ? " Misura un po' instabile: riprova in silenzio." : "");
+  } catch (e) {
+    $("esito-calibra").textContent = e.name === "NotAllowedError" ? "Permesso per il microfono negato." : e.message;
+  } finally { $("calibra").disabled = false; }
+};
+
+$("accesso-ipad").onchange = async e => {
+  try { await api("PATCH", "/api/impostazioni", { accesso_ipad: e.target.checked }); toast("Vale dal prossimo avvio dell'app"); }
+  catch (err) { toast(err.message); }
+};
+
+// Tailscale
+function mostraTs(s) {
+  const t = $("ts-stato");
+  $("ts-attiva").hidden = $("ts-disattiva").hidden = true;
+  if (s.errore) { t.textContent = s.errore; if (s.link) { const a = document.createElement("a"); a.href = s.link; a.target = "_blank"; a.textContent = " Apri il link"; t.append(a); } return; }
+  if (!s.installato) { t.textContent = "Tailscale non è installato su questo Mac."; return; }
+  if (!s.connesso) { t.textContent = "Tailscale è installato ma non connesso: accendilo dalla barra dei menu."; return; }
+  if (s.attivo) {
+    t.innerHTML = "";
+    t.append("Attivo. Sull'iPad apri ");
+    const c = document.createElement("code"); c.textContent = s.indirizzo || "(indirizzo non trovato)"; t.append(c);
+    $("ts-disattiva").hidden = false;
+  } else {
+    t.textContent = "Non attivo.";
+    $("ts-attiva").hidden = false;
+  }
+}
+const sulMac = ["127.0.0.1", "localhost"].includes(location.hostname);
+if (sulMac) api("GET", "/api/tailscale").then(mostraTs).catch(() => $("ts-stato").textContent = "Non riesco a leggere lo stato di Tailscale.");
+else $("ts-stato").textContent = location.protocol === "https:" ? "Stai già usando l'indirizzo sicuro." : "Questa impostazione si cambia dal Mac.";
+$("ts-attiva").onclick = async () => { $("ts-stato").textContent = "Attivo…"; mostraTs(await api("POST", "/api/tailscale/attiva")); };
+$("ts-disattiva").onclick = async () => { mostraTs(await api("POST", "/api/tailscale/disattiva")); };
+</script>
+{% endblock %}

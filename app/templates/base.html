@@ -1,0 +1,74 @@
+{% from "_macro.html" import icon %}<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{% block titolo %}{{ nome_app }}{% endblock %}</title>
+<link rel="stylesheet" href="/static/tema.css?v={{ v }}">
+{% block testa %}{% endblock %}
+<script>try { if (localStorage.getItem("menuChiuso") === "1") document.documentElement.classList.add("menu-chiuso"); } catch (e) {}
+function menuLaterale() {
+  if (matchMedia("(max-width: 860px)").matches) { document.body.classList.toggle("menu-aperto"); return; }
+  const chiuso = document.documentElement.classList.toggle("menu-chiuso");
+  try { localStorage.setItem("menuChiuso", chiuso ? "1" : "0"); } catch (e) {}
+}</script>
+<link rel="icon" href="/static/icona.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/static/icona_1024.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Metronome">
+</head>
+<body class="{% block classe_body %}{% endblock %}">
+<div class="app">
+  <header class="barra-mobile">
+    <button type="button" class="tasto-menu" onclick="menuLaterale()" aria-label="Apri il menu">{{ icon('menu') }}</button>
+    <b>{{ nome_app }}</b>
+  </header>
+  <div class="velo-menu" onclick="document.body.classList.remove('menu-aperto')"></div>
+  <aside class="laterale">
+    <div class="marchio">
+      <div class="logo"><img src="/static/logo.svg" alt=""></div>
+      <b>Advanced<br>Metronome</b>
+      <button type="button" class="tasto-menu chiudi-menu" onclick="menuLaterale()" aria-label="Chiudi il menu" title="Chiudi il menu">{{ icon('menu') }}</button>
+    </div>
+
+    <nav class="nav">
+      <a href="/" class="{{ 'attivo' if attivo == 'libreria' }}">{{ icon('libri') }}Libreria<span class="conta">{{ riepilogo.libri }}</span></a>
+      <a href="/esercizi" class="{{ 'attivo' if attivo == 'esercizi' }}">{{ icon('esercizi') }}Esercizi<span class="conta">{{ riepilogo.esercizi }}</span></a>
+      <a href="/rudimenti" class="{{ 'attivo' if attivo == 'rudimenti' }}">{{ icon('rudimenti') }}Rudimenti</a>
+      <a href="/generi" class="{{ 'attivo' if attivo == 'generi' }}">{{ icon('generi') }}Generi</a>
+      <a href="/web" class="{{ 'attivo' if attivo == 'web' }}">{{ icon('scarica') }}PDF dal web</a>
+    </nav>
+
+    <nav class="nav gruppo-nav">
+      <a href="/studio" class="{{ 'attivo' if attivo == 'studio' }}">{{ icon('play') }}Studio</a>
+      <a href="/studio/sessione?libero=1" class="{{ 'attivo' if attivo == 'libero' }}">{{ icon('metronomo') }}Metronomo libero</a>
+      <a href="/registro" class="{{ 'attivo' if attivo == 'registro' }}">{{ icon('registro') }}Registro</a>
+    </nav>
+
+    <div class="sezione-titolo">Categorie</div>
+    <nav class="nav nav-categorie">
+      {% for c in categorie %}
+      <a href="/esercizi?categoria={{ c }}"><span class="pallino cat-{{ c|lower }}"></span>{{ c }}
+        <span class="conta" title="{{ riepilogo.categorie[c].libri }} libri, {{ riepilogo.categorie[c].esercizi }} esercizi">{{ riepilogo.categorie[c].esercizi }}</span></a>
+      {% endfor %}
+    </nav>
+
+    <div class="piede">
+      <nav class="nav"><a href="/impostazioni" class="{{ 'attivo' if attivo == 'impostazioni' }}">{{ icon('ingranaggio') }}Impostazioni</a></nav>
+      {% if indirizzi_ipad %}
+      <div class="box-ipad">{{ icon('ipad') }}<div><b>Dall'iPad</b> (stessa Wi-Fi), apri in Safari:
+        {% for i in indirizzi_ipad %}<code>{{ i }}</code>{% endfor %}</div></div>
+      {% endif %}
+    </div>
+  </aside>
+
+  <div class="tasti-menu-chiuso"><button type="button" class="tasto-menu" onclick="menuLaterale()" aria-label="Apri il menu" title="Apri il menu">{{ icon('menu') }}</button></div>
+  <main class="contenuto" id="contenuto">
+    {% block contenuto %}{% endblock %}
+  </main>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+{% block script %}{% endblock %}
+</body>
+</html>

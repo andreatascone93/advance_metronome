@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% from "_macro.html" import icon %}
+{% block titolo %}Studio · {{ nome_app }}{% endblock %}
+{% block contenuto %}
+<div class="pagina larga">
+  <div class="intestazione">
+    <div class="titoli">
+      <span class="sopratitolo">Prepara la sessione</span>
+      <h1>Studio</h1>
+      <p class="sottotitolo">Metti in fila gli esercizi e scegli come studiarli: tempo fisso, endurance con il metronomo che sale,
+        oppure blocchi con pause e click che si spegne. Ogni sessione finisce da sola nel <a href="/registro">Registro</a>.</p>
+    </div>
+    <a class="btn" href="/studio/sessione?libero=1">{{ icon('metronomo') }}Metronomo libero</a>
+  </div>
+
+  <div class="studio">
+    <section class="riquadro programma">
+      <div class="programma-testa">
+        <input type="text" id="nome-programma" placeholder="Nome del programma (es. Riscaldamento al pad)" aria-label="Nome del programma">
+        <span class="durata-totale" id="durata-totale"></span>
+      </div>
+      <ol class="blocchi" id="blocchi"></ol>
+      <div class="vuoto piccolo" id="blocchi-vuoto">
+        <b>Ancora nessun blocco.</b> Aggiungi un esercizio segnato nei tuoi libri, oppure solo il metronomo.
+      </div>
+      <div class="aggiungi-blocco">
+        <button type="button" class="btn" id="aggiungi-esercizio">{{ icon('piu') }}Aggiungi esercizio</button>
+        <button type="button" class="btn leggero" id="aggiungi-metronomo">{{ icon('piu') }}Solo metronomo</button>
+        <label class="pausa-tra">Pausa tra i blocchi <input type="number" id="pausa-tra" min="0" max="600" value="20"> s</label>
+      </div>
+      <div class="programma-piede">
+        <button type="button" class="btn primario grande" id="inizia">{{ icon('play') }}Inizia la sessione</button>
+        <button type="button" class="btn" id="salva-programma">{{ icon('spunta') }}Salva il programma</button>
+        <button type="button" class="btn leggero" id="nuovo-programma">Nuovo</button>
+      </div>
+    </section>
+
+    <aside class="riquadro salvati">
+      <h2>Programmi salvati</h2>
+      <ul class="elenco-programmi" id="programmi"></ul>
+      <p class="aiuto" id="programmi-vuoto">Salva un programma per riusarlo: per esempio il riscaldamento di ogni giorno.</p>
+    </aside>
+  </div>
+</div>
+
+<dialog class="dialogo scegli" id="scegli">
+  <form method="dialog" class="dialogo-testa">
+    <h2>Scegli un esercizio</h2>
+    <button class="btn icona leggero" value="annulla" aria-label="Chiudi">{{ icon('chiudi') }}</button>
+  </form>
+  <div class="dialogo-filtri">
+    <label class="cerca">{{ icon('cerca') }}<input type="search" id="scegli-cerca" placeholder="Cerca…"></label>
+    <div class="segmenti piccoli" id="scegli-cat">
+      <label><input type="radio" name="scegli-cat" value="" checked>Tutti</label>
+      {% for c in categorie %}<label><input type="radio" name="scegli-cat" value="{{ c }}"><span class="pallino cat-{{ c|lower }}"></span>{{ c }}</label>{% endfor %}
+    </div>
+  </div>
+  <div class="scegli-griglia" id="scegli-griglia"></div>
+  <p class="aiuto" id="scegli-vuoto" hidden>Nessun esercizio: segnali prima nei libri della <a href="/">Libreria</a>.</p>
+</dialog>
+
+<template id="modello-blocco">
+  <li class="blocco">
+    <div class="blocco-riga">
+      <div class="blocco-img"></div>
+      <div class="blocco-testo">
+        <b class="blocco-titolo"></b>
+        <span class="blocco-modo"></span>
+        <small class="blocco-descr"></small>
+      </div>
+      <div class="blocco-azioni">
+        <button type="button" class="btn icona leggero su" title="Sposta su">{{ icon('su') }}</button>
+        <button type="button" class="btn icona leggero giu" title="Sposta giù">{{ icon('giu') }}</button>
+        <button type="button" class="btn icona leggero copia" title="Duplica">{{ icon('copia') }}</button>
+        <button type="button" class="btn icona leggero togli" title="Togli">{{ icon('cestino') }}</button>
+        <button type="button" class="btn piccolo modifica">{{ icon('matita') }}Modifica</button>
+      </div>
+    </div>
+    <form class="editor-blocco" hidden autocomplete="off">
+      <div class="segmenti piccoli modi">
+        <label><input type="radio" name="modo" value="fisso">Tempo fisso</label>
+        <label><input type="radio" name="modo" value="rampa">Endurance (rampa)</label>
+        <label><input type="radio" name="modo" value="blocchi">Blocchi con pause</label>
+      </div>
+      <div class="campi">
+        <label class="campo"><span>BPM</span><input type="number" name="bpm" min="20" max="400"></label>
+        <label class="campo"><span>Battiti per battuta</span><input type="number" name="battiti" min="1" max="16"></label>
+        <label class="campo"><span>Click</span>
+          <select name="suddivisione">{% for v, n in [(1,'Solo battiti'),(2,'Ottavi'),(3,'Terzine'),(4,'Sedicesimi'),(6,'Sestine'),(8,'Trentaduesimi')] %}<option value="{{ v }}">{{ n }}</option>{% endfor %}</select></label>
+        <label class="campo"><span>Battute di attacco</span><input type="number" name="attacco" min="0" max="4"></label>
+        <label class="campo spunta"><input type="checkbox" name="accento"> Accento sul primo battito</label>
+      </div>
+      <div class="campi solo-fisso">
+        <label class="campo"><span>Durata</span><input type="number" name="durata" min="0.1" step="0.5"></label>
+        <label class="campo"><span>&nbsp;</span><select name="durata_tipo"><option value="minuti">minuti</option><option value="battute">battute</option></select></label>
+      </div>
+      <div class="campi solo-rampa">
+        <label class="campo"><span>Fino a BPM</span><input type="number" name="bpm_fine" min="20" max="400"></label>
+        <label class="campo"><span>Di quanti BPM</span><input type="number" name="passo" min="1" max="50"></label>
+        <label class="campo"><span>Ogni quante battute</span><input type="number" name="ogni_battute" min="1" max="128"></label>
+        <label class="campo"><span>Battute in cima</span><input type="number" name="tieni_battute" min="0" max="512"></label>
+        <label class="campo spunta"><input type="checkbox" name="andata_ritorno"> Poi torna indietro</label>
+      </div>
+      <div class="campi solo-blocchi">
+        <label class="campo"><span>Ripetizioni</span><input type="number" name="ripetizioni" min="1" max="50"></label>
+        <label class="campo"><span>Battute per ripetizione</span><input type="number" name="suona_battute" min="1" max="512"></label>
+        <label class="campo"><span>Pausa (secondi)</span><input type="number" name="pausa_secondi" min="0" max="600"></label>
+        <label class="campo"><span>BPM in più a ripetizione</span><input type="number" name="passo_ripetizione" min="-50" max="50"></label>
+      </div>
+      <div class="campi">
+        <label class="campo"><span>Click alternato: battute con click</span><input type="number" name="click_si" min="1" max="64"></label>
+        <label class="campo"><span>…e senza click (0 = sempre acceso)</span><input type="number" name="click_no" min="0" max="64"></label>
+        <label class="campo"><span>Griglia per l'analisi dei colpi</span>
+          <select name="griglia">{% for v, n in [(1,'Battiti'),(2,'Ottavi'),(3,'Terzine'),(4,'Sedicesimi'),(6,'Sestine'),(8,'Trentaduesimi')] %}<option value="{{ v }}">{{ n }}</option>{% endfor %}</select></label>
+      </div>
+      <p class="nota-ritmo" hidden>Questo esercizio ha il ritmo scritto: l'analisi dei colpi userà quello al posto della griglia.</p>
+      <div class="azioni"><button type="button" class="btn primario piccolo chiudi-editor">{{ icon('spunta') }}Fatto</button></div>
+    </form>
+  </li>
+</template>
+
+<script type="application/json" id="dati-esercizi">{{ esercizi|tojson }}</script>
+<script type="application/json" id="dati-programmi">{{ programmi|tojson }}</script>
+{% endblock %}
+{% block script %}
+<script type="module" src="/static/studio.js?v={{ v }}"></script>
+{% endblock %}
