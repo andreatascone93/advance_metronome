@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% from "_macro.html" import icon %}
+{% block titolo %}Registro · {{ nome_app }}{% endblock %}
+{% set nomi_modo = {'fisso': 'Tempo fisso', 'rampa': 'Endurance', 'blocchi': 'Blocchi con pause'} %}
+{% macro durata(s) -%}
+{%- if s < 60 %}{{ s }} s{% elif s < 3600 %}{{ (s // 60) }} min{% if s % 60 %} {{ s % 60 }} s{% endif %}{% else %}{{ s // 3600 }} h {{ (s % 3600) // 60 }} min{% endif -%}
+{%- endmacro %}
+{% block contenuto %}
+{% set r = riepilogo_studio %}
+<div class="pagina">
+  <div class="intestazione">
+    <div class="titoli">
+      <span class="sopratitolo">Ogni sessione, da sola</span>
+      <h1>Registro</h1>
+      <p class="sottotitolo">Le sessioni di studio si salvano da sole, anche se chiudi a metà. Apri un esercizio per vedere i suoi progressi.</p>
+    </div>
+    <a class="btn primario" href="/studio">{{ icon('play') }}Nuova sessione</a>
+  </div>
+
+  <div class="contatori">
+    <div class="contatore"><span class="numero n-lilla">{{ r.minuti_settimana }}</span><span>minuti<br>questa settimana</span></div>
+    <div class="contatore"><span class="numero n-limone">{{ r.giorni_di_fila }}</span><span>giorni di fila</span></div>
+    <div class="contatore"><span class="numero n-menta">{{ r.sessioni }}</span><span>sessioni<br>in tutto</span></div>
+    <div class="contatore"><span class="numero n-pesca">{{ (r.minuti_totali / 60)|round(1) }}</span><span>ore<br>in tutto</span></div>
+  </div>
+
+  <section class="riquadro calendario-box">
+    <h2>Ultime 16 settimane</h2>
+    <div class="calendario" role="img" aria-label="Minuti di studio per giorno nelle ultime 16 settimane">
+      {% for g in r.calendario %}
+      {% set liv = 0 if g.minuti == 0 else (1 if g.minuti < 15 else (2 if g.minuti < 30 else (3 if g.minuti < 60 else 4))) %}
+      <i class="liv-{{ liv }} {{ 'futuro' if g.futuro }}" title="{{ g.giorno }}: {{ g.minuti }} min"></i>
+      {% endfor %}
+    </div>
+    <div class="legenda-cal"><span>meno</span><i class="liv-0"></i><i class="liv-1"></i><i class="liv-2"></i><i class="liv-3"></i><i class="liv-4"></i><span>più (1 ora o più)</span></div>
+  </section>
+
+  {% if sessioni %}
+  <div class="elenco-sessioni">
+    {% for s in sessioni %}
+    {% set giorno = s.inizio[:10] %}
+    {% if loop.first or sessioni[loop.index0 - 1].inizio[:10] != giorno %}<h3 class="giorno" data-giorno="{{ giorno }}">{{ giorno }}</h3>{% endif %}
+    <details class="sessione-voce" id="s-{{ s.id }}">
+      <summary>
+        <span class="ora">{{ s.inizio[11:16] }}</span>
+        <b>{{ s.programma.nome if s.programma and s.programma.nome else 'Sessione' }}</b>
+        <span class="riassunto">{{ s.blocchi|length }} {{ 'blocco' if s.blocchi|length == 1 else 'blocchi' }} · {{ durata(s.durata_s) }}</span>
+        {% set con_analisi = s.blocchi|selectattr('analisi')|list %}
+        {% if con_analisi %}<span class="badge b-menta">{{ icon('microfono') }}analisi</span>{% endif %}
+        {% if not s.conclusa %}<span class="badge b-neutro">interrotta</span>{% endif %}
+      </summary>
+      <table class="tabella">
+        <thead><tr><th>Esercizio</th><th>Modo</th><th>BPM</th><th>Tempo</th><th>Precisione</th></tr></thead>
+        <tbody>
+        {% for v in s.blocchi %}
+        <tr>
+          <td>{% if v.esercizio and (v.esercizio.libro ~ ':' ~ v.esercizio.id) in esercizi_noti %}<a href="/esercizio/{{ v.esercizio.libro }}/{{ v.esercizio.id }}">{{ v.titolo }}</a>{% else %}{{ v.titolo }}{% endif %}</td>
+          <td>{{ nomi_modo[v.modo] }}</td>
+          <td>{% if v.bpm_inizio != v.bpm_max %}{{ v.bpm_inizio }} → {{ v.bpm_max }}{% else %}{{ v.bpm_max }}{% endif %}</td>
+          <td>{{ durata(v.durata_s) }}{% if not v.completato %} <small>(interrotto)</small>{% endif %}</td>
+          <td>{% if v.analisi and v.analisi.colpi %}{{ '%+.0f'|format(v.analisi.media_ms) }} ms · ±{{ '%.1f'|format(v.analisi.dev_ms or 0) }} ms · {{ v.analisi.entro_20 }}% entro 20 ms{% else %}<span class="muto">–</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% if s.note %}<p class="note-sessione">{{ s.note }}</p>{% endif %}
+      <div class="azioni-sessione">
+        <button type="button" class="btn leggero piccolo modifica-note" data-id="{{ s.id }}" data-note="{{ s.note }}">{{ icon('matita') }}Note</button>
+        <button type="button" class="btn leggero piccolo pericolo elimina-sessione" data-id="{{ s.id }}">{{ icon('cestino') }}Elimina</button>
+      </div>
+    </details>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="vuoto">
+    <h3>Ancora nessuna sessione</h3>
+    <p>Prepara un programma in <a href="/studio">Studio</a> oppure apri il <a href="/studio/sessione?libero=1">metronomo libero</a>: quello che suoni finisce qui.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block script %}
+<script type="module">
+import { api, toast } from "/static/comune.js?v={{ v }}";
+// giorni in italiano
+const fmt = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+for (const h of document.querySelectorAll("h3.giorno")) {
+  const [a, m, g] = h.dataset.giorno.split("-").map(Number);
+  const testo = fmt.format(new Date(a, m - 1, g));
+  h.textContent = testo.charAt(0).toUpperCase() + testo.slice(1);
+}
+for (const b of document.querySelectorAll(".elimina-sessione")) b.onclick = async () => {
+  if (!b.classList.contains("conferma")) {
+    b.classList.add("conferma"); b.lastChild.textContent = "Sicuro? Elimina";
+    setTimeout(() => { b.classList.remove("conferma"); b.lastChild.textContent = "Elimina"; }, 3000);
+    return;
+  }
+  try { await api("DELETE", `/api/sessioni/${b.dataset.id}`); location.reload(); } catch (e) { toast(e.message); }
+};
+for (const b of document.querySelectorAll(".modifica-note")) b.onclick = () => {
+  const box = b.closest("details");
+  let area = box.querySelector("textarea");
+  if (area) return;
+  area = document.createElement("textarea");
+  area.rows = 3; area.value = b.dataset.note || ""; area.placeholder = "Com'è andata?";
+  const salva = document.createElement("button");
+  salva.type = "button"; salva.className = "btn piccolo primario"; salva.textContent = "Salva le note";
+  salva.onclick = async () => {
+    try { await api("PUT", `/api/sessioni/${b.dataset.id}/note`, { note: area.value }); location.reload(); } catch (e) { toast(e.message); }
+  };
+  b.parentElement.before(area, salva);
+  area.focus();
+};
+</script>
+{% endblock %}

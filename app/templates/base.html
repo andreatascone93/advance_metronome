@@ -38,6 +38,12 @@ function menuLaterale() {
       <a href="/rudimenti" class="{{ 'attivo' if attivo == 'rudimenti' }}">{{ icon('rudimenti') }}Rudimenti</a>
     </nav>
 
+    <nav class="nav gruppo-nav">
+      <a href="/studio" class="{{ 'attivo' if attivo == 'studio' }}">{{ icon('play') }}Studio</a>
+      <a href="/studio/sessione?libero=1" class="{{ 'attivo' if attivo == 'libero' }}">{{ icon('metronomo') }}Metronomo libero</a>
+      <a href="/registro" class="{{ 'attivo' if attivo == 'registro' }}">{{ icon('registro') }}Registro</a>
+    </nav>
+
     <div class="sezione-titolo">Categorie</div>
     <nav class="nav nav-categorie">
       {% for c in categorie %}
@@ -47,6 +53,7 @@ function menuLaterale() {
     </nav>
 
     <div class="piede">
+      <nav class="nav"><a href="/impostazioni" class="{{ 'attivo' if attivo == 'impostazioni' }}">{{ icon('ingranaggio') }}Impostazioni</a></nav>
       {% if indirizzi_ipad %}
       <div class="box-ipad">{{ icon('ipad') }}<div><b>Dall'iPad</b> (stessa Wi-Fi), apri in Safari:
         {% for i in indirizzi_ipad %}<code>{{ i }}</code>{% endfor %}</div></div>

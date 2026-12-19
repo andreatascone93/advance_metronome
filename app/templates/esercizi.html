@@ -35,7 +35,7 @@
   {% if esercizi %}
   <div class="griglia-esercizi">
     {% for e in esercizi %}
-    <a class="scheda esercizio" href="/libro/{{ e.libro }}?es={{ e.id }}" data-libro="{{ e.libro }}" data-id="{{ e.id }}"
+    <a class="scheda esercizio" href="/esercizio/{{ e.libro }}/{{ e.id }}" data-libro="{{ e.libro }}" data-id="{{ e.id }}"
        data-pagina="{{ e.pagina }}" data-riquadro="{{ e.riquadro|tojson }}" data-immagine="{{ 1 if e.immagine else 0 }}">
       <div class="ritaglio">
         {% if e.immagine %}<img src="/libri/{{ e.libro }}/esercizi/{{ e.id }}.png" alt="" loading="lazy">{% else %}<canvas></canvas>{% endif %}
@@ -46,6 +46,7 @@
         <div class="riga-badge">
           {{ chip_categoria(e.categoria_effettiva) }}
           {% if e.rudimento %}<span class="badge b-limone">{{ e.rudimento }}</span>{% endif %}
+          {% if e.ritmo %}<span class="badge b-neutro" title="Ha il ritmo scritto per l'analisi">ritmo</span>{% endif %}
           {% for t in e.etichette %}<span class="chip">{{ t }}</span>{% endfor %}
         </div>
       </div>

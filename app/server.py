@@ -21,10 +21,12 @@ sys.path.insert(0, str(QUI))
 import impostazioni  # noqa: E402
 import libreria  # noqa: E402
 import rudimenti  # noqa: E402
+import studio  # noqa: E402
+import tailscale  # noqa: E402
 
 NOME_APP = "Advanced Metronome"
 PORTA = 8520
-VERSIONE_STATICI = "1"
+VERSIONE_STATICI = "2"
 
 app = FastAPI(title=NOME_APP, docs_url=None, redoc_url=None)
 app.mount("/static", StaticFiles(directory=QUI / "static"), name="static")
@@ -120,6 +122,41 @@ def pagina_rudimenti(req: Request):
     esercizi_rud = libreria.esercizi(categoria="Rudimenti")
     return pagina(req, "rudimenti.html", "rudimenti", famiglie=famiglie, libri=libri_rud,
                   n_esercizi_rud=len(esercizi_rud))
+
+
+@app.get("/studio", response_class=HTMLResponse)
+def pagina_studio(req: Request):
+    return pagina(req, "studio.html", "studio", programmi=studio.programmi(), esercizi=libreria.esercizi())
+
+
+@app.get("/studio/sessione", response_class=HTMLResponse)
+def pagina_sessione(req: Request, libero: str | None = None):
+    return pagina(req, "sessione.html", "libero" if libero else "studio",
+                  esercizi=libreria.esercizi(), programmi=studio.programmi())
+
+
+@app.get("/registro", response_class=HTMLResponse)
+def pagina_registro(req: Request):
+    elenco = studio.sessioni()
+    titoli = {(e["libro"], e["id"]): e for e in libreria.esercizi()}
+    return pagina(req, "registro.html", "registro", sessioni=elenco[:200], riepilogo_studio=studio.riepilogo(),
+                  esercizi_noti=[f"{k[0]}:{k[1]}" for k in titoli])
+
+
+@app.get("/esercizio/{id_libro}/{id_es}", response_class=HTMLResponse)
+def pagina_esercizio(req: Request, id_libro: str, id_es: str):
+    try:
+        e = next(x for x in libreria.esercizi() if x["libro"] == id_libro and x["id"] == id_es)
+    except StopIteration:
+        raise HTTPException(404, "Esercizio non trovato")
+    return pagina(req, "esercizio.html", "esercizi", esercizio=e, punti=studio.progressi(id_libro, id_es),
+                  sessioni=studio.sessioni((id_libro, id_es))[:30])
+
+
+@app.get("/impostazioni", response_class=HTMLResponse)
+def pagina_impostazioni(req: Request):
+    return pagina(req, "impostazioni.html", "impostazioni", imp=impostazioni.leggi(),
+                  cartella=str(libreria.radice()), porta=PORTA)
 
 
 # ---------------------------------------------------------------- API
@@ -220,6 +257,87 @@ def immagine_esercizio(id_libro: str, id_es: str):
 def api_esercizi(categoria: str | None = None, etichetta: str | None = None,
                  rudimento: str | None = None, q: str | None = None):
     return libreria.esercizi(categoria=categoria, etichetta=etichetta, rudimento=rudimento, testo=q)
+
+
+# ---------------------------------------------------------------- API: studio e registro
+
+async def _json(req: Request) -> dict:
+    try:
+        import json
+        return json.loads((await req.body()) or b"{}")
+    except ValueError:
+        raise libreria.Errore("Dati non validi.")
+
+
+@app.get("/api/programmi")
+def api_programmi():
+    return studio.programmi()
+
+
+@app.post("/api/programmi")
+async def api_nuovo_programma(req: Request):
+    return studio.salva_programma(await _json(req))
+
+
+@app.put("/api/programmi/{id_prog}")
+async def api_aggiorna_programma(id_prog: str, req: Request):
+    return studio.salva_programma(await _json(req), id_prog)
+
+
+@app.delete("/api/programmi/{id_prog}")
+def api_elimina_programma(id_prog: str):
+    studio.elimina_programma(id_prog)
+    return {"ok": True}
+
+
+@app.get("/api/sessioni")
+def api_sessioni(libro: str | None = None, esercizio: str | None = None):
+    return studio.sessioni((libro, esercizio) if libro and esercizio else None)
+
+
+@app.post("/api/sessioni")
+async def api_salva_sessione(req: Request):
+    s = studio.salva_sessione(await _json(req))
+    return {"ok": True, "id": s["id"]}
+
+
+@app.put("/api/sessioni/{id_sess}/note")
+async def api_note_sessione(id_sess: str, req: Request):
+    return studio.aggiorna_note(id_sess, (await _json(req)).get("note", ""))
+
+
+@app.delete("/api/sessioni/{id_sess}")
+def api_elimina_sessione(id_sess: str):
+    studio.elimina_sessione(id_sess)
+    return {"ok": True}
+
+
+@app.get("/api/progressi/{id_libro}/{id_es}")
+def api_progressi(id_libro: str, id_es: str):
+    return studio.progressi(id_libro, id_es)
+
+
+@app.get("/api/tailscale")
+def api_tailscale():
+    return tailscale.stato(PORTA)
+
+
+@app.post("/api/tailscale/{azione}")
+def api_tailscale_azione(azione: str):
+    if azione == "attiva":
+        return tailscale.attiva(PORTA)
+    if azione == "disattiva":
+        return tailscale.disattiva(PORTA)
+    raise HTTPException(404)
+
+
+@app.patch("/api/impostazioni")
+async def api_impostazioni(req: Request):
+    dati = await _json(req)
+    valori = {}
+    if "accesso_ipad" in dati:
+        valori["accesso_ipad"] = bool(dati["accesso_ipad"])
+    return impostazioni.salva(**valori)
 
 
 @app.get("/manifest.webmanifest")

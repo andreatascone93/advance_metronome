@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% from "_macro.html" import icon, chip_categoria %}
+{% block titolo %}{{ esercizio.titolo }} · {{ nome_app }}{% endblock %}
+{% set e = esercizio %}
+{% block contenuto %}
+<div class="pagina">
+  <div class="intestazione">
+    <div class="titoli">
+      <span class="sopratitolo">{{ e.libro_titolo }} · pag. {{ e.pagina }}</span>
+      <h1>{{ e.titolo }}</h1>
+      <div class="riga-badge" style="margin-top:10px">
+        {{ chip_categoria(e.categoria_effettiva) }}
+        {% if e.rudimento %}<span class="badge b-limone">{{ e.rudimento }}</span>{% endif %}
+        {% for t in e.etichette %}<a class="chip" href="/esercizi?etichetta={{ t|urlencode }}">{{ t }}</a>{% endfor %}
+      </div>
+    </div>
+    <div class="azioni-testa">
+      <a class="btn primario" href="/studio/sessione?esercizio={{ e.libro }}:{{ e.id }}">{{ icon('play') }}Studia ora</a>
+      <a class="btn" href="/studio?esercizio={{ e.libro }}:{{ e.id }}">{{ icon('piu') }}Aggiungi a un programma</a>
+      <a class="btn leggero" href="/libro/{{ e.libro }}?es={{ e.id }}">{{ icon('libri') }}Apri nel libro</a>
+    </div>
+  </div>
+
+  <div class="riquadro immagine-esercizio">
+    {% if e.immagine %}<img src="/libri/{{ e.libro }}/esercizi/{{ e.id }}.png" alt="">{% else %}<p class="aiuto">Apri l'esercizio nel libro per crearne l'immagine.</p>{% endif %}
+    {% if e.note %}<p class="note-esercizio">{{ e.note }}</p>{% endif %}
+  </div>
+
+  {% set con_bpm = punti|selectattr('bpm_max')|list %}
+  {% set minuti = punti|sum(attribute='minuti') %}
+  <div class="contatori">
+    <div class="contatore"><span class="numero n-lilla">{{ (con_bpm|map(attribute='bpm_max')|max) if con_bpm else '–' }}</span><span>BPM<br>più alto</span></div>
+    <div class="contatore"><span class="numero n-menta">{{ minuti|round|int }}</span><span>minuti<br>di studio</span></div>
+    <div class="contatore"><span class="numero n-pesca">{{ punti|length }}</span><span>sessioni</span></div>
+    {% set con_prec = punti|selectattr('dev_ms')|list %}
+    <div class="contatore"><span class="numero n-limone">{{ ('%.1f'|format(con_prec[-1].dev_ms)) if con_prec else '–' }}</span><span>ms di dispersione<br>l'ultima volta</span></div>
+  </div>
+
+  <div class="due-colonne">
+    <section class="riquadro">
+      <h2>BPM più alto per sessione</h2>
+      <div id="grafico-bpm"></div>
+    </section>
+    <section class="riquadro">
+      <h2>Regolarità dei colpi</h2>
+      <p class="aiuto piccolo">Dispersione in millisecondi: più è bassa, più i colpi sono regolari. Serve l'analisi al pad attiva.</p>
+      <div id="grafico-prec"></div>
+    </section>
+  </div>
+
+  <section class="riquadro" id="ritmo">
+    <h2>Ritmo scritto per l'analisi</h2>
+    <p class="aiuto piccolo">Facoltativo. Se ricopi qui il ritmo dell'esercizio, l'analisi al pad confronta i colpi con quello che è scritto
+      (colpi mancati, colpi in più, accenti) invece che con una griglia uniforme. Clic su una casella: vuota → colpo → accento.</p>
+    <div class="ritmo-opzioni">
+      <label class="campo"><span>Battiti per battuta</span><input type="number" id="r-battiti" min="1" max="16" value="{{ e.ritmo.battiti if e.ritmo else 4 }}"></label>
+      <label class="campo"><span>Suddivisione</span><select id="r-sudd">
+        {% for v, n in [(1,'Battiti'),(2,'Ottavi'),(3,'Terzine'),(4,'Sedicesimi'),(6,'Sestine'),(8,'Trentaduesimi')] %}
+        <option value="{{ v }}" {{ 'selected' if (e.ritmo.suddivisione if e.ritmo else 4) == v }}>{{ n }}</option>{% endfor %}</select></label>
+      <label class="campo"><span>Battute</span><input type="number" id="r-battute" min="1" max="8" value="{{ e.ritmo.battute if e.ritmo else 1 }}"></label>
+      <label class="campo"><span>BPM obiettivo</span><input type="number" id="bpm-obiettivo" min="20" max="400" value="{{ e.bpm_obiettivo or '' }}" placeholder="es. 100"></label>
+    </div>
+    <div class="ritmo-griglia" id="r-griglia"></div>
+    <div class="azioni">
+      <button type="button" class="btn piccolo" id="r-tutti">Tutti colpi</button>
+      <button type="button" class="btn piccolo" id="r-accenti">Accento sul battito</button>
+      <button type="button" class="btn piccolo leggero" id="r-svuota">Svuota</button>
+      <button type="button" class="btn primario piccolo" id="r-salva">{{ icon('spunta') }}Salva</button>
+    </div>
+  </section>
+
+  {% if sessioni %}
+  <section class="riquadro">
+    <h2>Sessioni con questo esercizio</h2>
+    <table class="tabella">
+      <thead><tr><th>Giorno</th><th>BPM</th><th>Tempo</th><th>Scarto medio</th><th>Dispersione</th><th>Entro 20 ms</th></tr></thead>
+      <tbody>
+      {% for s in sessioni %}{% for v in s.blocchi if v.esercizio and v.esercizio.libro == e.libro and v.esercizio.id == e.id %}
+      <tr>
+        <td><a href="/registro#s-{{ s.id }}">{{ s.inizio[:10] }} {{ s.inizio[11:16] }}</a></td>
+        <td>{% if v.bpm_inizio != v.bpm_max %}{{ v.bpm_inizio }} → {{ v.bpm_max }}{% else %}{{ v.bpm_max }}{% endif %}</td>
+        <td>{{ (v.durata_s / 60)|round(1) }} min</td>
+        {% if v.analisi and v.analisi.colpi %}
+        <td>{{ '%+.0f'|format(v.analisi.media_ms) }} ms</td><td>{{ '%.1f'|format(v.analisi.dev_ms or 0) }} ms</td><td>{{ v.analisi.entro_20 }}%</td>
+        {% else %}<td class="muto">–</td><td class="muto">–</td><td class="muto">–</td>{% endif %}
+      </tr>
+      {% endfor %}{% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+</div>
+<script type="application/json" id="dati-esercizio">{{ esercizio|tojson }}</script>
+<script type="application/json" id="dati-punti">{{ punti|tojson }}</script>
+{% endblock %}
+{% block script %}
+<script type="module">
+import { api, toast } from "/static/comune.js?v={{ v }}";
+import { linea } from "/static/grafici.js?v={{ v }}";
+const e = JSON.parse(document.getElementById("dati-esercizio").textContent);
+const punti = JSON.parse(document.getElementById("dati-punti").textContent);
+const giorno = p => { const [a, m, g] = p.giorno.split("-"); return `${+g}/${+m}`; };
+const disegna = () => {
+  linea(document.getElementById("grafico-bpm"), punti.filter(p => p.bpm_max).map(p => ({
+    etichetta: giorno(p), valore: p.bpm_max, dettaglio: `${p.inizio.replace("T", " ").slice(0, 16)} · ${p.minuti} min` })), { unita: "BPM", spanMinimo: 20, interi: true });
+  linea(document.getElementById("grafico-prec"), punti.filter(p => p.dev_ms != null).map(p => ({
+    etichetta: giorno(p), valore: p.dev_ms, dettaglio: `${p.inizio.replace("T", " ").slice(0, 16)} · ${p.entro_20 ?? "–"}% entro 20 ms · ${p.colpi} colpi` })),
+    { unita: "ms", colore: "var(--menta)", spanMinimo: 10, formato: v => (Math.round(v * 10) / 10).toString() });
+};
+disegna();
+addEventListener("resize", disegna);
+
+// editor del ritmo
+let passi = e.ritmo ? e.ritmo.passi.split("") : [];
+const $ = id => document.getElementById(id);
+const conf = () => ({ battiti: +$("r-battiti").value || 4, suddivisione: +$("r-sudd").value || 4, battute: +$("r-battute").value || 1 });
+function griglia() {
+  const c = conf();
+  const n = c.battiti * c.suddivisione * c.battute;
+  passi = (passi.join("") + ".".repeat(n)).slice(0, n).split("");
+  const g = $("r-griglia");
+  g.replaceChildren();
+  for (let bt = 0; bt < c.battute; bt++) {
+    const riga = document.createElement("div");
+    riga.className = "r-battuta";
+    for (let b = 0; b < c.battiti; b++) {
+      const gruppo = document.createElement("div");
+      gruppo.className = "r-battito";
+      const num = document.createElement("small"); num.textContent = b + 1; gruppo.append(num);
+      for (let s = 0; s < c.suddivisione; s++) {
+        const i = (bt * c.battiti + b) * c.suddivisione + s;
+        const cella = document.createElement("button");
+        cella.type = "button";
+        cella.className = "r-cella " + ({ x: "colpo", X: "accento", ".": "" }[passi[i]]);
+        cella.title = { x: "colpo", X: "accento", ".": "pausa" }[passi[i]];
+        cella.textContent = passi[i] === "X" ? ">" : "";
+        cella.onclick = () => { passi[i] = { ".": "x", x: "X", X: "." }[passi[i]]; griglia(); };
+        gruppo.append(cella);
+      }
+      riga.append(gruppo);
+    }
+    g.append(riga);
+  }
+}
+for (const id of ["r-battiti", "r-sudd", "r-battute"]) $(id).addEventListener("input", griglia);
+$("r-tutti").onclick = () => { passi = passi.map(p => p === "." ? "x" : p); griglia(); };
+$("r-accenti").onclick = () => { const s = conf().suddivisione; passi = passi.map((p, i) => i % s === 0 ? "X" : p === "." ? "." : "x"); griglia(); };
+$("r-svuota").onclick = () => { passi = passi.map(() => "."); griglia(); };
+$("r-salva").onclick = async () => {
+  const c = conf();
+  try {
+    await api("PATCH", `/api/libri/${e.libro}/esercizi/${e.id}`, {
+      ritmo: passi.some(p => p !== ".") ? { ...c, passi: passi.join("") } : null,
+      bpm_obiettivo: +$("bpm-obiettivo").value || null,
+    });
+    toast("Salvato");
+  } catch (err) { toast(err.message); }
+};
+griglia();
+</script>
+{% endblock %}

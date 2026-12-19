@@ -1,5 +1,5 @@
 // Lettore di un libro: sfoglia il PDF e segna gli esercizi con un riquadro sulla pagina.
-import { api, apriPdf, disegnaPagina, inBlob, ritaglio, toast } from "/static/comune.js?v=1";
+import { api, apriPdf, disegnaPagina, inBlob, ritaglio, toast } from "/static/comune.js?v=2";
 
 const libro = JSON.parse(document.getElementById("dati-libro").textContent);
 const $ = id => document.getElementById(id);
@@ -193,6 +193,11 @@ function apriModulo(e) {
   $("modulo-titolo").textContent = e ? "Esercizio" : "Nuovo esercizio";
   $("elimina").hidden = !e;
   $("ridisegna").hidden = !e;
+  $("collegamenti-es").hidden = !e;
+  if (e) {
+    $("vai-scheda").href = `/esercizio/${libro.id}/${e.id}`;
+    $("vai-studia").href = `/studio/sessione?esercizio=${libro.id}:${e.id}`;
+  }
   modulo.titolo.value = e ? e.titolo : "";
   modulo.titolo.placeholder = e ? "" : `Pag. ${stato.pagina} · es. ${libro.esercizi.filter(x => x.pagina === stato.pagina).length + 1}`;
   for (const r of modulo.querySelectorAll('input[name="categoria"]')) r.checked = r.value === ((e && e.categoria) || "");

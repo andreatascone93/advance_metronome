@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% from "_macro.html" import icon %}
+{% block titolo %}Sessione · {{ nome_app }}{% endblock %}
+{% block classe_body %}pagina-sessione{% endblock %}
+{% block contenuto %}
+<div class="sessione" id="sessione" data-stato="pronto">
+  <header class="sessione-testa">
+    <a href="/studio" class="btn leggero piccolo" id="torna">{{ icon('indietro') }}Studio</a>
+    <div class="sessione-titolo"><b id="nome-sessione">Sessione</b><span id="indice-blocco"></span></div>
+    <span class="cronometro" id="cronometro" title="Tempo suonato in questa sessione">0:00</span>
+    <button type="button" class="btn piccolo" id="termina" hidden>{{ icon('stop') }}Termina</button>
+  </header>
+
+  <div class="sessione-corpo">
+    <section class="palco">
+      <div class="esercizio-grande" id="esercizio-grande"></div>
+      <div class="palco-didascalia"><b id="titolo-blocco"></b><small id="descr-blocco"></small></div>
+    </section>
+
+    <section class="consolle">
+      <div class="bpm-riga">
+        <button type="button" class="btn icona tondo" id="bpm-meno" title="−1 BPM (freccia sinistra, con Maiusc −5)">−</button>
+        <div class="bpm"><span id="bpm">80</span><small>BPM</small></div>
+        <button type="button" class="btn icona tondo" id="bpm-piu" title="+1 BPM (freccia destra, con Maiusc +5)">+</button>
+      </div>
+      <div class="battiti" id="battiti"></div>
+      <div class="stato-riga">
+        <span class="etichetta-stato" id="etichetta-stato">Pronto</span>
+        <span id="contatore"></span>
+      </div>
+      <div class="barra-blocco"><div id="barra-blocco"></div></div>
+      <div class="tempo-riga"><span id="trascorso"></span><span id="restante"></span></div>
+
+      <div class="comandi">
+        <button type="button" class="btn primario grande" id="play">{{ icon('play') }}<span>Inizia</span></button>
+        <button type="button" class="btn grande" id="salta" title="Passa al blocco successivo" disabled>{{ icon('avanti') }}</button>
+      </div>
+
+      <div class="libero" id="pannello-libero" hidden>
+        <input type="range" id="bpm-cursore" min="30" max="300" value="80" aria-label="BPM">
+        <div class="campi">
+          <label class="campo"><span>Battiti</span><input type="number" id="libero-battiti" min="1" max="16" value="4"></label>
+          <label class="campo"><span>Click</span><select id="libero-sudd">
+            <option value="1">Solo battiti</option><option value="2">Ottavi</option><option value="3">Terzine</option>
+            <option value="4">Sedicesimi</option><option value="6">Sestine</option></select></label>
+          <label class="campo"><span>Senza click ogni</span><select id="libero-gap">
+            <option value="0">mai</option><option value="2:2">2 battute sì, 2 no</option><option value="4:4">4 sì, 4 no</option>
+            <option value="4:2">4 sì, 2 no</option><option value="8:8">8 sì, 8 no</option></select></label>
+          <button type="button" class="btn" id="tap">Tap</button>
+        </div>
+      </div>
+
+      <details class="opzioni" id="opzioni">
+        <summary>{{ icon('ingranaggio') }}Suono e microfono</summary>
+        <div class="campi">
+          <label class="campo"><span>Suono</span><select id="suono"><option value="click">Click</option><option value="legno">Legnetto</option><option value="beep">Beep</option></select></label>
+          <label class="campo"><span>Volume</span><input type="range" id="volume" min="0" max="1" step="0.05" value="0.8"></label>
+        </div>
+      </details>
+
+      <div class="mic" id="mic">
+        <label class="interruttore"><input type="checkbox" id="mic-attivo"><span></span>{{ icon('microfono') }}<b>Analizza i colpi al pad</b></label>
+        <p class="aiuto piccolo" id="mic-aiuto">Usa le cuffie: il microfono deve sentire il pad, non il click.</p>
+        <div class="mic-vivo" id="mic-vivo" hidden>
+          <div class="livello"><div id="mic-livello"></div></div>
+          <span id="mic-colpi">0 colpi</span>
+          <label class="spunta piccola"><input type="checkbox" id="mostra-vivo"> mostra la precisione mentre suono</label>
+          <div class="ago" id="ago" hidden><span class="zona-ok"></span><i id="ago-segno"></i><small>anticipo</small><small>ritardo</small></div>
+          <div class="vivo-numeri" id="vivo-numeri" hidden></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="velo" id="velo-transizione" hidden>
+    <div class="riquadro avviso-grande">
+      <span class="sopratitolo">Pausa</span>
+      <div class="conto" id="conto">20</div>
+      <p>Prossimo: <b id="prossimo-titolo"></b><br><small id="prossimo-descr"></small></p>
+      <div class="esito-blocco" id="esito-precedente"></div>
+      <div class="azioni"><button type="button" class="btn primario" id="inizia-ora">{{ icon('play') }}Inizia ora</button></div>
+    </div>
+  </div>
+
+  <div class="velo" id="velo-fine" hidden>
+    <div class="riquadro avviso-grande fine">
+      <span class="sopratitolo">Sessione finita</span>
+      <h2 id="fine-titolo">Bel lavoro</h2>
+      <div class="riepilogo-fine" id="riepilogo-fine"></div>
+      <label class="campo"><span>Note sulla sessione</span><textarea id="note" rows="3" placeholder="Com'è andata? Cosa riprendere la prossima volta…"></textarea></label>
+      <div class="azioni">
+        <button type="button" class="btn primario" id="salva-note">{{ icon('spunta') }}Salva e chiudi</button>
+        <a class="btn" href="/registro">{{ icon('registro') }}Registro</a>
+        <a class="btn leggero" href="/studio">Torna allo Studio</a>
+      </div>
+    </div>
+  </div>
+</div>
+<script type="application/json" id="dati-esercizi">{{ esercizi|tojson }}</script>
+<script type="application/json" id="dati-programmi">{{ programmi|tojson }}</script>
+{% endblock %}
+{% block script %}
+<script type="module" src="/static/sessione.js?v={{ v }}"></script>
+{% endblock %}

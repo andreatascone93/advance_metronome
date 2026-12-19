@@ -282,7 +282,38 @@ def _pulisci_esercizio(valori: dict, l: dict, esistente: dict | None = None) -> 
         e["etichette"] = pulite
     if "note" in valori:
         e["note"] = (valori["note"] or "").strip()
+    if "ritmo" in valori:
+        e["ritmo"] = pulisci_ritmo(valori["ritmo"])
+    if "bpm_obiettivo" in valori:
+        try:
+            bpm = int(valori["bpm_obiettivo"] or 0)
+        except (TypeError, ValueError):
+            bpm = 0
+        e["bpm_obiettivo"] = bpm if 20 <= bpm <= 400 else None
     return e
+
+
+def pulisci_ritmo(r) -> dict | None:
+    """Il ritmo scritto di un esercizio, per l'analisi dei colpi.
+
+    `passi` ha un carattere per ogni suddivisione: X colpo accentato, x colpo, . pausa.
+    """
+    if not r or not isinstance(r, dict):
+        return None
+    try:
+        battiti = int(r.get("battiti", 4))
+        sudd = int(r.get("suddivisione", 4))
+        battute = int(r.get("battute", 1))
+    except (TypeError, ValueError):
+        raise Errore("Ritmo non valido.")
+    if not (1 <= battiti <= 16 and sudd in (1, 2, 3, 4, 6, 8) and 1 <= battute <= 8):
+        raise Errore("Ritmo non valido.")
+    passi = re.sub(r"[^Xx.]", "", str(r.get("passi", "")))
+    lunghezza = battiti * sudd * battute
+    passi = (passi + "." * lunghezza)[:lunghezza]
+    if not any(c in "Xx" for c in passi):
+        return None
+    return {"battiti": battiti, "suddivisione": sudd, "battute": battute, "passi": passi}
 
 
 def aggiungi_esercizio(id_libro: str, valori: dict) -> dict:
