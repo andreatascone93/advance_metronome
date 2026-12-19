@@ -259,6 +259,10 @@ def analizza_pagina(img, n_pagina: int, leggi_testo: bool = True):
         r.testo = _pulisci(r.testo)
     W, H = p.larghezza, p.altezza
     righe = _dividi_righe(righe, p.inchiostro)
+    # pezzi della stessa riga di una filigrana («www.drumnet.ru Books,» + «Drums play…»): via anche loro
+    filigrane = [r for r in righe if _rumore(r.testo) and r.x1 - r.x0 > W * 0.15]
+    righe = [r for r in righe if r in filigrane or not any(
+        min(r.y1, f.y1) - max(r.y0, f.y0) > 0.5 * min(r.altezza, f.altezza) for f in filigrane)]
     if not p.righi:
         # ritmi scritti senza rigo (solo note e travi): le fasce d'inchiostro che non sono testo
         return p, righe, _senza_rigo(p, righe, n_pagina) if leggi_testo else []
