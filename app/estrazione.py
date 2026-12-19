@@ -137,7 +137,8 @@ def _dividi_righe(righe, inchiostro) -> list:
     risultato = []
     for t in righe:
         parole = t.testo.split()
-        if len(parole) < 2 or t.x1 - t.x0 < W * 0.2:
+        # le filigrane («www.drumnet.ru Books, Drums…») restano intere, così si riconoscono e si scartano
+        if len(parole) < 2 or t.x1 - t.x0 < W * 0.2 or _rumore(t.testo):
             risultato.append(t)
             continue
         x0, x1 = max(0, int(t.x0)), min(W, int(t.x1) + 1)
@@ -267,7 +268,7 @@ def analizza_pagina(img, n_pagina: int, leggi_testo: bool = True):
     for rg in p.righi:
         if rg.n_linee <= 2:
             sopra_testo = any(
-                not musicale(t.testo) and len(t.testo) >= 6 and t.y0 - 4 <= rg.alto <= t.y1 + 4
+                not musicale(t.testo) and t.fiducia >= 0.45 and len(t.testo) >= 6 and t.y0 - 4 <= rg.alto <= t.y1 + 4
                 and _sovrapp_x(t.x0, t.x1, rg.x0, rg.x1) > 0.5
                 for t in righe)
             if sopra_testo:
