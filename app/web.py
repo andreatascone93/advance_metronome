@@ -49,20 +49,10 @@ FONTI = [
         "id": "vicfirth-rudimenti",
         "nome": "Vic Firth · 40 Essential Rudiments",
         "sito": "vicfirth.com",
-        "descrizione": "Il poster dei 40 rudimenti e le pagine dei singoli rudimenti.",
+        "descrizione": "Il poster dei 40 rudimenti da stampare.",
         "categoria": "Rudimenti",
         "inizio": ["https://ae.vicfirth.com/education/40-essential-rudiments/"],
-        "segui": "/education/40-essential-rudiments/",
-        "diretti": [],
-    },
-    {
-        "id": "vicfirth-ibridi",
-        "nome": "Vic Firth · Hybrid Rudiments",
-        "sito": "vicfirth.com",
-        "descrizione": "Rudimenti ibridi e loro sviluppi.",
-        "categoria": "Rudimenti",
-        "inizio": ["https://ae.vicfirth.com/education/hybrid-rudiments/"],
-        "segui": "/education/hybrid-rudiments/",
+        "segui": None,   # le pagine dei singoli rudimenti hanno video e immagini, non PDF
         "diretti": [],
     },
     {
@@ -83,16 +73,6 @@ FONTI = [
         "categoria": "Set",
         "inizio": ["https://ae.vicfirth.com/education/beginner-drumset-lessons/beginner-drum-set-lessons-11/"],
         "segui": "/education/beginner-drumset-lessons/",
-        "diretti": [],
-    },
-    {
-        "id": "vicfirth-marching",
-        "nome": "Vic Firth · Marching Percussion 101",
-        "sito": "vicfirth.com",
-        "descrizione": "Tecnica e esercizi per tamburo da marcia.",
-        "categoria": "Pad",
-        "inizio": ["https://ae.vicfirth.com/education/marching-percussion-101/"],
-        "segui": "/education/marching-percussion-101/",
         "diretti": [],
     },
     {
@@ -226,7 +206,7 @@ _RE_TESTO_VUOTO = re.compile(r"^(?:click|download|scarica|here|qui|pdf|printable
 def nome_da_url(url: str) -> str:
     nome = Path(urllib.parse.unquote(urllib.parse.urlsplit(url).path)).stem
     nome = re.sub(r"[_+]+", " ", nome)
-    nome = re.sub(r"(?<=[a-z])-(?=[A-Za-z])|(?<=[A-Za-z])-(?=[a-z])", " ", nome)
+    nome = re.sub(r"(?<!\d)-|-(?!\d)", " ", nome)   # «Lesson-3-Rock» → «Lesson 3 Rock», ma «1-2» resta
     return re.sub(r"\s+", " ", nome).strip()
 
 
@@ -244,24 +224,30 @@ def _bello(t: str) -> str:
     return t
 
 
-def _titolo(testo_link: str, titolo_pagina: str, url: str) -> str:
+def _titolo(testo_link: str, titolo_pagina: str, url: str) -> tuple[str, int]:
     """Il testo del link se dice qualcosa («Click here to download Lesson 5…» → «Lesson 5…»),
-    altrimenti il titolo della pagina, altrimenti il nome del file."""
+    altrimenti il titolo della pagina, altrimenti il nome del file. Con il titolo dà quanto è
+    affidabile (2 testo del link, 1 titolo della pagina, 0 nome del file)."""
     t = re.sub(r"\s+", " ", testo_link or "").strip()
+    file = nome_da_url(url)
+    file_parlante = len(re.findall(r"[A-Za-z]{3,}", file)) >= 2
+    # «Music Notation Here»: il link rimanda a un altro file della pagina, il nome del file dice di più
+    if re.search(r"\b(here|qui)\b", t, re.I) and not _RE_INVITO.match(t) and file_parlante:
+        return file[:140], 1
     t = _bello(_RE_INVITO.sub("", t))
     if t and not _RE_TESTO_VUOTO.match(t):
         # «Rudiments» quando la pagina si chiama «International Drum Rudiments»: meglio il titolo della pagina
         parole_pagina = set(classifica.normalizza(titolo_pagina or "").split())
         if parole_pagina and set(classifica.normalizza(t).split()) <= parole_pagina:
-            return _bello(titolo_pagina)[:140]
-        return t[:140]
+            return _bello(titolo_pagina)[:140], 2
+        return t[:140], 2
     if titolo_pagina and not _RE_TESTO_VUOTO.match(titolo_pagina):
-        return _bello(titolo_pagina)[:140]
-    return nome_da_url(url)[:140]
+        return _bello(titolo_pagina)[:140], 1
+    return file[:140], 0
 
 
 def voce(url: str, testo_link: str, pagina: str | None, titolo_pagina: str, fonte: dict) -> dict:
-    titolo = _titolo(testo_link, titolo_pagina, url)
+    titolo, qualita = _titolo(testo_link, titolo_pagina, url)
     testi = [titolo, titolo_pagina, nome_da_url(url)]
     rud = classifica.rudimento(*testi)
     gen = classifica.genere(*testi)
@@ -273,6 +259,7 @@ def voce(url: str, testo_link: str, pagina: str | None, titolo_pagina: str, font
         "url": url, "titolo": titolo, "fonte": fonte["id"], "nome_fonte": fonte["nome"],
         "pagina": pagina, "titolo_pagina": _bello(titolo_pagina) if titolo_pagina else None, "file": nome_da_url(url) + ".pdf",
         "categoria": categoria, "rudimento": rud, "genere": gen, "etichette": classifica.etichette(*testi),
+        "qualita": qualita,
     }
 
 
@@ -342,8 +329,10 @@ def esplora_fonte(fonte: dict, avanzamento=None) -> tuple[list[dict], list[str]]
             continue
         for link, testo in pagina["link"]:
             if _e_pdf(link):
-                if link not in trovati:
-                    trovati[link] = voce(link, testo, url, pagina["titolo"], fonte)
+                nuova = voce(link, testo, url, pagina["titolo"], fonte)
+                # lo stesso PDF linkato più volte (un'icona senza testo, poi «Download Lesson 5…»): tengo il titolo migliore
+                if link not in trovati or nuova["qualita"] > trovati[link].get("qualita", 0):
+                    trovati[link] = nuova
             elif prima and fonte.get("segui"):
                 p = urllib.parse.urlsplit(link)
                 inizio = urllib.parse.urlsplit(fonte["inizio"][0])
@@ -472,11 +461,13 @@ def da_indirizzo(url: str) -> list[dict]:
         voci = [voce(url, "", None, "", fonte)]
     else:
         pagina = leggi_pagina(url, contenuto)
-        voci, visti = [], set()
+        per_link: dict[str, dict] = {}
         for link, testo in pagina["link"]:
-            if _e_pdf(link) and link not in visti:
-                visti.add(link)
-                voci.append(voce(link, testo, url, pagina["titolo"], fonte))
+            if _e_pdf(link):
+                nuova = voce(link, testo, url, pagina["titolo"], fonte)
+                if link not in per_link or nuova["qualita"] > per_link[link]["qualita"]:
+                    per_link[link] = nuova
+        voci = list(per_link.values())
         if not voci:
             raise Errore("In questa pagina non ho trovato link a file PDF.")
     _aggiungi_al_catalogo("indirizzo", voci, sostituisci=False, errori=[])

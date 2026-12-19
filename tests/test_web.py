@@ -11,10 +11,13 @@ PDF = b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Page
 PAGINE = {
     "/robots.txt": ("text/plain", b"User-agent: *\nDisallow: /privato/\n"),
     "/edu/": ("text/html", b"""<html><head><title>Lezioni | Sito</title></head><body><h1>Lezioni gratuite</h1>
-        <a href="/edu/lezione-1/">Lezione 1</a> <a href="lezione-2/#top">Lezione 2</a> <a href="/negozio/">Negozio</a>
+        <a href="/edu/lezione-1/">Lezione 1</a> <a href="lezione-2/#top">Lezione 2</a> <a href="lezione-3/">3</a> <a href="/negozio/">Negozio</a>
         <a href="/files/Poster.pdf">Click here to download a printable PDF of the poster!</a></body></html>"""),
     "/edu/lezione-1/": ("text/html", b"""<html><head><title>x</title></head><body><h1>Single Paradiddle Grooves</h1>
         <a href="/files/Lesson-1.pdf">DOWNLOAD A FREE PDF OF THIS LESSON</a></body></html>"""),
+    "/edu/lezione-3/": ("text/html", b"""<html><body><h1>Beginner Lessons: 11</h1><a href="/files/FA-5.pdf"><img src="i.png"></a>
+        <a href="/files/FA-5.pdf">CLICK HERE TO DOWNLOAD LESSON 5 FROM "A FRESH APPROACH"</a></body></html>"""),
+    "/files/FA-5.pdf": ("application/pdf", PDF),
     "/edu/lezione-2/": ("text/html", b"""<html><body><h1>Lesson 2</h1>
         <a href="/files/funk.pdf">Funk groove sheet</a> <a href="/privato/segreto.pdf">Riservato</a>
         <a href="/files/finto.pdf">Bossa nova</a></body></html>"""),
@@ -80,15 +83,16 @@ def _aspetta(client):
 
 def test_titoli_dei_link():
     import web
-    assert web._titolo("Click here to download Lesson 5 from A Fresh Approach", "", "x.pdf") == \
-        "Lesson 5 from A Fresh Approach"
-    assert web._titolo("DOWNLOAD A FREE PDF OF THIS LESSON", "Lesson 01: Your First Drum Beat", "x.pdf") == \
+    t = lambda *a: web._titolo(*a)[0]
+    assert t("Click here to download Lesson 5 from A Fresh Approach", "", "x.pdf") == "Lesson 5 from A Fresh Approach"
+    assert t("DOWNLOAD A FREE PDF OF THIS LESSON", "Lesson 01: Your First Drum Beat", "x.pdf") == \
         "Lesson 01: Your First Drum Beat"
-    assert web._titolo("", "", "https://a.it/wp/Zildjian_Drum_Method_Lesson_1.pdf") == "Zildjian Drum Method Lesson 1"
-    assert web._titolo("Download the Rudiments (PDF)", "International Drum Rudiments", "x.pdf") == \
-        "International Drum Rudiments"
-    assert web._titolo('CLICK HERE TO DOWNLOAD LESSON 5 FROM "A FRESH APPROACH"', "LESSON FIVE:", "x.pdf") == \
+    assert t("", "", "https://a.it/wp/Zildjian_Drum_Method_Lesson_1.pdf") == "Zildjian Drum Method Lesson 1"
+    assert t("Download the Rudiments (PDF)", "International Drum Rudiments", "x.pdf") == "International Drum Rudiments"
+    assert t('CLICK HERE TO DOWNLOAD LESSON 5 FROM "A FRESH APPROACH"', "LESSON FIVE:", "x.pdf") == \
         "Lesson 5 From A Fresh Approach"
+    assert t("Music Notation Here", "Lesson 09: Music Notation", "https://a.it/Lesson-3-Rock-Star.pdf") == \
+        "Lesson 3 Rock Star"
 
 
 def test_catalogo_ricerca_download(client, sito):
@@ -98,7 +102,8 @@ def test_catalogo_ricerca_download(client, sito):
     assert s["stato"] == "finito", s
     voci = {v["url"].split("/")[-1]: v for v in client.get("/api/web/cerca").json()["voci"]}
     # le sottopagine sotto /edu/ sì, il negozio no
-    assert set(voci) == {"Poster.pdf", "Lesson-1.pdf", "funk.pdf", "segreto.pdf", "finto.pdf"}
+    assert set(voci) == {"Poster.pdf", "Lesson-1.pdf", "funk.pdf", "segreto.pdf", "finto.pdf", "FA-5.pdf"}
+    assert voci["FA-5.pdf"]["titolo"] == "Lesson 5 From A Fresh Approach"
     assert voci["Lesson-1.pdf"]["titolo"] == "Single Paradiddle Grooves"
     assert voci["Lesson-1.pdf"]["rudimento"] == "Single Paradiddle"
     assert voci["funk.pdf"]["genere"] == "Funk"

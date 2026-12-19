@@ -136,3 +136,14 @@ def test_estrai_rivedi_accetta(client):
     assert [e["titolo"] for e in libreria.esercizi(genere="Funk")] == ["Groove 1"]
     assert client.get("/generi").status_code == 200
     assert client.get("/esercizi?genere=Funk").status_code == 200
+
+
+def test_titoli_affiancati_separati():
+    """Apple Vision legge come una riga due titoli affiancati: vanno separati dove c'è il vuoto."""
+    import ocr
+    parole = [("Flamacue", 100, 220), ("Flam", 700, 760), ("paradiddle", 768, 900)]
+    assert ocr.dividi_per_vuoti(parole, 20, 1275) == [("Flamacue", 100, 220), ("Flam paradiddle", 700, 900)]
+    vicine = [("Five-stroke", 100, 240), ("roll", 248, 300)]
+    assert ocr.dividi_per_vuoti(vicine, 20, 1275) == [("Five-stroke roll", 100, 300)]
+    # riquadri che coprono tutta la riga: niente divisione
+    assert ocr.dividi_per_vuoti([("a", 0, 900), ("b", 0, 900)], 20, 1275) is None

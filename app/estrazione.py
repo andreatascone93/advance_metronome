@@ -106,6 +106,23 @@ def _sovrapp_x(a0, a1, b0, b1) -> float:
     return max(0.0, min(a1, b1) - max(a0, b0)) / max(1.0, min(a1 - a0, b1 - b0))
 
 
+def _leggi_etichetta(immagine, riquadro) -> str | None:
+    """Rilegge da vicino un numero o una lettera trovati accanto al rigo (i numeri isolati e piccoli
+    sfuggono spesso alla lettura della pagina intera)."""
+    from PIL import Image
+    x0, y0, x1, y1 = (int(v) for v in riquadro)
+    pad = 4
+    pezzo = immagine.crop((max(0, x0 - pad), max(0, y0 - pad), x1 + pad, y1 + pad)).convert("L")
+    if pezzo.width < 2 or pezzo.height < 2:
+        return None
+    scala = max(1.0, 72 / pezzo.height)
+    pezzo = pezzo.resize((max(1, round(pezzo.width * scala)), max(1, round(pezzo.height * scala))), Image.LANCZOS)
+    tela = Image.new("L", (pezzo.width + 120, pezzo.height + 80), 255)
+    tela.paste(pezzo, (60, 40))
+    testo = " ".join(r.testo for r in ocr.leggi(tela)).strip()
+    return etichetta(testo) if testo else None
+
+
 def analizza_pagina(img, n_pagina: int, leggi_testo: bool = True):
     """Restituisce (pagina analizzata, righe di testo, proposte) per una pagina."""
     p = pentagrammi.analizza(img)
@@ -139,6 +156,16 @@ def analizza_pagina(img, n_pagina: int, leggi_testo: bool = True):
     # 2. etichette: numeri/lettere vicino all'inizio di un rigo o dentro il rigo (esercizi affiancati)
     etichette_rigo: dict[int, list] = {i: [] for i in range(len(p.righi))}
     usate = set()
+
+    def etichetta_geometrica(rg):
+        if not rg.etichetta:
+            return False
+        ex0, ey0, ex1, ey1 = rg.etichetta
+        return (ex1 - ex0) < W * 0.06 and (ey1 - ey0) < alt_rigo * 1.5 and (rg.x0 - ex1 >= 3 or ey1 <= rg.alto - 2)
+
+    # il numero accanto al rigo, riletto da vicino: più affidabile della lettura della pagina intera
+    riletture = {i: _leggi_etichetta(p.immagine, rg.etichetta) for i, rg in enumerate(p.righi)
+                 if leggi_testo and etichetta_geometrica(rg)}
     for k, t in enumerate(righe):
         v = etichetta(t.testo)
         if not v:
@@ -158,26 +185,28 @@ def analizza_pagina(img, n_pagina: int, leggi_testo: bool = True):
                 # numeri e lettere "nudi" solo all'inizio del rigo (le terzine «3» stanno sopra le note)
                 ok = rg.x0 - W * 0.12 <= t.cx and t.x0 <= rg.x0 + W * 0.04
             if ok:
+                if riletture.get(i) and _sovrapp_x(t.x0, t.x1, rg.etichetta[0], rg.etichetta[2]) > 0.3 \
+                        and t.y0 < rg.etichetta[3] and t.y1 > rg.etichetta[1]:
+                    v = riletture.pop(i)
                 etichette_rigo[i].append((t.x0, v, t))
                 usate.add(k)
                 break
     # numero non letto: quello trovato a sinistra del rigo, o il rigo che rientra rispetto agli altri
     for i, rg in enumerate(p.righi):
-        if etichette_rigo[i]:
+        # conta solo un'etichetta all'inizio del rigo (quelle a metà sono di un esercizio affiancato)
+        if any(e[0] <= rg.x0 + (rg.x1 - rg.x0) * 0.12 for e in etichette_rigo[i]):
             continue
-        if rg.etichetta:
-            ex0, ey0, ex1, ey1 = rg.etichetta
-            if (ex1 - ex0) < W * 0.06 and (ey1 - ey0) < alt_rigo * 1.5 and (rg.x0 - ex1 >= 3 or ey1 <= rg.alto - 2):
-                etichette_rigo[i].append((ex0, "?", None))
-                continue
+        if etichetta_geometrica(rg):
+            etichette_rigo[i].append((rg.etichetta[0], riletture.get(i) or "?", None))
+            continue
         if rg.rientro:
             etichette_rigo[i].append((rg.x0, "?", None))
 
     # 3. testo fuori dai righi (titoli, intestazioni, paragrafi)
     liberi = []
     for k, t in enumerate(righe):
-        if k in usate or musicale(t.testo):
-            continue
+        if k in usate or musicale(t.testo) or t.fiducia < 0.45:
+            continue  # indicazioni musicali, o note lette come lettere (lettura poco sicura)
         # dentro le linee di un rigo (o subito attorno) è un'indicazione musicale; sopra o sotto
         # può essere il titolo dell'esercizio, anche se cade nella zona del rigo vicino
         dentro = [rg for rg in p.righi if rg.zona[0] <= t.cx <= rg.zona[2]
@@ -290,6 +319,10 @@ def analizza_pagina(img, n_pagina: int, leggi_testo: bool = True):
             ultima = vicini[-1]
             gruppo = [t for t in vicini if abs(t.y0 - ultima.y0) < ultima.altezza * 0.6]
             titolo = " ".join(t.testo for t in sorted(gruppo, key=lambda t: t.x0))
+        # «V Shuffle-like»: la lettera dell'esercizio letta insieme al titolo
+        lettera = re.match(r"^([A-Za-z]|\d{1,3})[\.\):]?\s+(\S.{2,})$", titolo or "")
+        if num == "?" and lettera:
+            num, titolo = lettera.group(1).upper(), lettera.group(2).strip(" \"'“”")
         numerato = _RE_TITOLO_NUMERATO.match(titolo or "")
         if not num and numerato:
             num = numerato.group(1)
