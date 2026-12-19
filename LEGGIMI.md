@@ -11,6 +11,17 @@ dall'iPad sulla stessa Wi-Fi. La veste grafica è quella di Postilla.
   o copiandoli in `Libreria/Pad`, `Libreria/Set`, `Libreria/Rudimenti`.
 - **Lettore**: sfogli il PDF e con **Segna esercizio** trascini un riquadro attorno a un esercizio.
   Gli dai un titolo, una categoria (se diversa da quella del libro), un rudimento e delle etichette.
+- **Esercizi trovati in automatico**: dal libro, *Trova gli esercizi in automatico* analizza le pagine
+  (anche scansioni storte o sbiadite): trova i righi, i numeri e i titoli degli esercizi, li divide
+  (anche due esercizi affiancati sulla stessa riga) e propone per ognuno titolo, rudimento, genere ed
+  etichette. Nella pagina di revisione scegli quali tenere, correggi, unisci quelli divisi troppo e
+  scarti il resto; quelli scelti entrano nella libreria con il loro ritaglio. Il testo lo legge Apple
+  Vision, già nel Mac (niente da installare).
+- **Generi**: gli esercizi per stile (rock, funk, jazz, swing, latin, afro-cubano, brasiliano…).
+- **PDF dal web**: lezioni gratuite dei siti ufficiali (PAS, Vic Firth, Zildjian). L'app visita le loro
+  pagine didattiche, raccoglie i PDF in un catalogo che si cerca per parola, rudimento e genere, e li
+  scarica nella libreria con un tocco. Si può anche incollare l'indirizzo di un PDF o di una pagina.
+  Rispetta robots.txt, fa una richiesta al secondo e non manda dati personali.
 - **Esercizi**: tutti gli esercizi segnati, filtrabili. Ogni esercizio ha una **scheda** con i grafici
   dei progressi (BPM più alto e regolarità dei colpi), le sessioni fatte, un BPM obiettivo e il
   **ritmo scritto** (griglia di colpi, accenti e pause) che l'analisi usa al posto della griglia semplice.
@@ -72,6 +83,9 @@ Libreria/
               libro.json        id, titolo, pagine, esercizi segnati (pagina, riquadro, etichette…)
               copertina.jpg     creata dall'app
               esercizi/<id>.png il ritaglio di ogni esercizio
+              proposte.json     gli esercizi trovati in automatico, da rivedere
+              .anteprime/       immagini delle pagine per la revisione
+  .web/catalogo.json            il catalogo dei PDF gratuiti trovati sul web
   Set/ …   Rudimenti/ …
   _Rimossi/                     i libri tolti dalla libreria (non vengono mai cancellati)
   _Studio/programmi.json        i programmi di studio salvati
@@ -91,6 +105,11 @@ Sensibilità del microfono e latenza stanno nel browser di ciascun dispositivo (
 | `app/finestra.py` | finestra nativa del Mac (pywebview) |
 | `app/libreria.py` | cartelle, libri, esercizi segnati |
 | `app/rudimenti.py` | i 40 rudimenti PAS |
+| `app/pentagrammi.py` | analisi delle pagine: raddrizzamento, righi (anche a una linea), zone ed etichette |
+| `app/ocr.py` | lettura del testo: Apple Vision sul Mac, RapidOCR se installato altrove |
+| `app/estrazione.py` | divisione in esercizi, titoli e sezioni, proposte da rivedere |
+| `app/classifica.py` | rudimento, genere ed etichette dal testo (inglese e italiano) |
+| `app/web.py` | fonti gratuite, catalogo dei PDF, ricerca e download |
 | `app/studio.py` | programmi, sessioni, registro e progressi |
 | `app/tailscale.py` | indirizzo https con `tailscale serve` per il microfono dell'iPad |
 | `app/impostazioni.py` | `impostazioni.json` |
@@ -104,6 +123,8 @@ Sensibilità del microfono e latenza stanno nel browser di ciascun dispositivo (
 | `app/static/analisi.js` | abbinamento colpi/griglia, statistiche e commenti |
 | `app/static/microfono.js` | microfono, preferenze e calibrazione della latenza |
 | `app/static/grafici.js` | grafici SVG della scheda esercizio |
+| `app/static/proposte.js` | revisione degli esercizi trovati in automatico |
+| `app/static/web.js` | pagina dei PDF dal web |
 | `app/static/pdfjs/` | pdf.js 6.5 (Apache-2.0) |
 
 Sviluppo: `uv run python app/server.py` e apri http://localhost:8520.

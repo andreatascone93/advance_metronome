@@ -1,10 +1,10 @@
 // Sessione di studio: esegue il programma blocco per blocco con il metronomo, ascolta i colpi (se richiesto)
 // e scrive tutto nel registro.
-import { api, toast } from "/static/comune.js?v=2";
-import { Motore, creaPiano, Tap } from "/static/metronomo.js?v=2";
-import { Microfono, microfonoDisponibile, preferenze } from "/static/microfono.js?v=2";
-import { Analizzatore, commenti } from "/static/analisi.js?v=2";
-import { bloccoPredefinito, descriviBlocco, durataSecondi, esc, formattaDurata, nuovoId } from "/static/programma.js?v=2";
+import { api, toast } from "/static/comune.js?v=4";
+import { Motore, creaPiano, Tap } from "/static/metronomo.js?v=4";
+import { Microfono, microfonoDisponibile, preferenze } from "/static/microfono.js?v=4";
+import { Analizzatore, commenti } from "/static/analisi.js?v=4";
+import { bloccoPredefinito, descriviBlocco, durataSecondi, esc, formattaDurata, nuovoId } from "/static/programma.js?v=4";
 
 const $ = id => document.getElementById(id);
 const esercizi = JSON.parse($("dati-esercizi").textContent);

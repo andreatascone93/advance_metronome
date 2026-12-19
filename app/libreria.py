@@ -29,6 +29,7 @@ from datetime import datetime
 from pathlib import Path
 
 import impostazioni
+import classifica
 import rudimenti
 
 CATEGORIE = ["Pad", "Set", "Rudimenti"]
@@ -161,6 +162,7 @@ def pubblico(l: dict) -> dict:
         "id": l["id"], "titolo": l["titolo"], "categoria": l["categoria"], "pagine": l.get("pagine"),
         "aggiunto": l.get("aggiunto"), "n_esercizi": len(l.get("esercizi", [])),
         "copertina": (l["_cartella"] / "copertina.jpg").exists(),
+        "fonte": l.get("fonte"),
         "esercizi": [esercizio_pubblico(l, e) for e in l.get("esercizi", [])],
     }
 
@@ -204,6 +206,17 @@ def aggiungi_pdf(sorgente, nome_file: str, categoria: str) -> dict:
             shutil.rmtree(cartella)
             raise Errore(f"«{nome_file}» non sembra un PDF valido.")
         return _leggi_libro(cartella, categoria)
+
+
+def segna_fonte(id_libro: str, fonte: dict, titolo: str | None = None) -> dict:
+    """Ricorda da dove viene un PDF scaricato dal web (e gli dà un titolo leggibile)."""
+    with _blocco:
+        l = libro(id_libro)
+        l["fonte"] = {k: v for k, v in fonte.items() if v is not None}
+        if titolo and titolo.strip():
+            l["titolo"] = titolo.strip()[:160]
+        _salva_libro(l)
+        return l
 
 
 def aggiorna_libro(id_libro: str, titolo: str | None = None, categoria: str | None = None) -> dict:
@@ -269,6 +282,11 @@ def _pulisci_esercizio(valori: dict, l: dict, esistente: dict | None = None) -> 
         if rud and rud not in rudimenti.NOMI:
             raise Errore(f"Rudimento sconosciuto: {rud}")
         e["rudimento"] = rud
+    if "genere" in valori:
+        gen = valori["genere"] or None
+        if gen and gen not in classifica.GENERI:
+            raise Errore(f"Genere sconosciuto: {gen}")
+        e["genere"] = gen
     if "etichette" in valori:
         etichette = valori["etichette"] or []
         if isinstance(etichette, str):
@@ -324,6 +342,7 @@ def aggiungi_esercizio(id_libro: str, valori: dict) -> dict:
         e = _pulisci_esercizio(valori, l)
         e.setdefault("categoria", None)
         e.setdefault("rudimento", None)
+        e.setdefault("genere", None)
         e.setdefault("etichette", [])
         e.setdefault("note", "")
         e["id"] = nuovo_id()
@@ -376,12 +395,44 @@ def salva_immagine_esercizio(id_libro: str, id_es: str, dati: bytes) -> None:
         (cartella / f"{id_es}.png").write_bytes(dati)
 
 
+def rendi_pagina(id_libro: str, pagina: int, larghezza: int = 1400):
+    """La pagina del PDF come immagine (Pillow), larga circa `larghezza` pixel."""
+    import pypdfium2 as pdfium
+    l = libro(id_libro)
+    pdf = pdfium.PdfDocument(str(percorso_pdf(l)))
+    try:
+        if not 1 <= pagina <= len(pdf):
+            raise Errore(f"Pagina {pagina} fuori dal libro.")
+        p = pdf[pagina - 1]
+        scala = larghezza / max(1.0, p.get_width())
+        return p.render(scale=scala).to_pil()
+    finally:
+        pdf.close()
+
+
+def ritaglia_esercizio(id_libro: str, id_es: str, larghezza: int = 1400) -> None:
+    """Ritaglia l'esercizio dalla pagina del PDF (sul server: per gli esercizi trovati in automatico)."""
+    import io
+    l = libro(id_libro)
+    e = _trova(l, id_es)
+    x, y, w, h = e["riquadro"]
+    # rendo la pagina abbastanza grande perché il ritaglio sia largo `larghezza`
+    img = rendi_pagina(id_libro, e["pagina"], int(min(6000, larghezza / max(w, 0.05))))
+    W, H = img.size
+    ritaglio = img.crop((int(x * W), int(y * H), int((x + w) * W), int((y + h) * H)))
+    if ritaglio.width > larghezza:
+        ritaglio = ritaglio.resize((larghezza, max(1, round(ritaglio.height * larghezza / ritaglio.width))))
+    buf = io.BytesIO()
+    ritaglio.convert("RGB").save(buf, format="PNG", optimize=True)
+    salva_immagine_esercizio(id_libro, id_es, buf.getvalue())
+
+
 def percorso_immagine_esercizio(id_libro: str, id_es: str) -> Path:
     return libro(id_libro)["_cartella"] / "esercizi" / f"{id_es}.png"
 
 
 def esercizi(categoria: str | None = None, etichetta: str | None = None,
-             rudimento: str | None = None, testo: str | None = None) -> list[dict]:
+             rudimento: str | None = None, testo: str | None = None, genere: str | None = None) -> list[dict]:
     """Tutti gli esercizi segnati, con filtri facoltativi."""
     risultato = []
     for l in libri():
@@ -393,13 +444,24 @@ def esercizi(categoria: str | None = None, etichetta: str | None = None,
                 continue
             if rudimento and p.get("rudimento") != rudimento:
                 continue
+            if genere and p.get("genere") != genere:
+                continue
             if testo:
                 pagliaio = " ".join([p["titolo"], p["libro_titolo"], p.get("note", ""), p.get("rudimento") or "",
-                                     *p["etichette"]]).lower()
+                                     p.get("genere") or "", *p["etichette"]]).lower()
                 if testo.lower() not in pagliaio:
                     continue
             risultato.append(p)
     return risultato
+
+
+def generi_usati() -> dict[str, int]:
+    conta: dict[str, int] = {}
+    for l in libri():
+        for e in l["esercizi"]:
+            if e.get("genere"):
+                conta[e["genere"]] = conta.get(e["genere"], 0) + 1
+    return conta
 
 
 def etichette_usate() -> list[tuple[str, int]]:

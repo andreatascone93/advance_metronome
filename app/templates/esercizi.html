@@ -6,8 +6,8 @@
   <div class="intestazione">
     <div class="titoli">
       <span class="sopratitolo">Segnati sui libri</span>
-      <h1>{% if rudimento %}{{ rudimento }}{% elif filtro %}Esercizi · {{ filtro }}{% else %}Esercizi{% endif %}</h1>
-      <p class="sottotitolo">Tutti gli esercizi che hai segnato nei PDF. Da qui li sceglierai per le sessioni di studio.</p>
+      <h1>{% if rudimento %}{{ rudimento }}{% elif genere %}{{ genere }}{% elif filtro %}Esercizi · {{ filtro }}{% else %}Esercizi{% endif %}</h1>
+      <p class="sottotitolo">Tutti gli esercizi dei tuoi PDF, segnati a mano o trovati in automatico. Da qui li scegli per le sessioni di studio.</p>
     </div>
   </div>
 
@@ -29,7 +29,11 @@
       <optgroup label="{{ famiglia }}">{% for n in nomi %}<option {{ 'selected' if rudimento == n }}>{{ n }}</option>{% endfor %}</optgroup>
       {% endfor %}
     </select>
-    {% if filtro or etichetta or rudimento or q %}<a class="btn leggero piccolo" href="/esercizi">{{ icon('chiudi') }}Togli i filtri</a>{% endif %}
+    <select name="genere" onchange="this.form.submit()" aria-label="Genere">
+      <option value="">Tutti i generi</option>
+      {% for g in generi %}<option {{ 'selected' if genere == g }}>{{ g }}</option>{% endfor %}
+    </select>
+    {% if filtro or etichetta or rudimento or q or genere %}<a class="btn leggero piccolo" href="/esercizi">{{ icon('chiudi') }}Togli i filtri</a>{% endif %}
   </form>
 
   {% if esercizi %}
@@ -46,6 +50,7 @@
         <div class="riga-badge">
           {{ chip_categoria(e.categoria_effettiva) }}
           {% if e.rudimento %}<span class="badge b-limone">{{ e.rudimento }}</span>{% endif %}
+          {% if e.genere %}<span class="badge b-rosa">{{ e.genere }}</span>{% endif %}
           {% if e.ritmo %}<span class="badge b-neutro" title="Ha il ritmo scritto per l'analisi">ritmo</span>{% endif %}
           {% for t in e.etichette %}<span class="chip">{{ t }}</span>{% endfor %}
         </div>
@@ -55,12 +60,13 @@
   </div>
   {% else %}
   <div class="vuoto">
-    {% if filtro or etichetta or rudimento or q %}
+    {% if filtro or etichetta or rudimento or q or genere %}
     <h3>Nessun esercizio con questi filtri</h3>
     <p><a href="/esercizi">Mostra tutti gli esercizi</a></p>
     {% else %}
     <h3>Ancora nessun esercizio segnato</h3>
-    <p>Apri un libro dalla <a href="/">Libreria</a>, premi <b>Segna esercizio</b> e trascina un riquadro attorno all'esercizio.</p>
+    <p>Apri un libro dalla <a href="/">Libreria</a> e premi <b>Trova gli esercizi in automatico</b>, oppure <b>Segna esercizio</b>
+      e trascina un riquadro attorno all'esercizio.</p>
     {% endif %}
   </div>
   {% endif %}

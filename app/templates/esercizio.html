@@ -11,6 +11,7 @@
       <div class="riga-badge" style="margin-top:10px">
         {{ chip_categoria(e.categoria_effettiva) }}
         {% if e.rudimento %}<span class="badge b-limone">{{ e.rudimento }}</span>{% endif %}
+        {% if e.genere %}<a class="badge b-rosa" href="/esercizi?genere={{ e.genere|urlencode }}">{{ e.genere }}</a>{% endif %}
         {% for t in e.etichette %}<a class="chip" href="/esercizi?etichetta={{ t|urlencode }}">{{ t }}</a>{% endfor %}
       </div>
     </div>

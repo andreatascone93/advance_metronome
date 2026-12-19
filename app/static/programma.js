@@ -1,5 +1,5 @@
 // Blocchi e programmi di studio: valori predefiniti e descrizioni leggibili (usati da Studio e Sessione).
-import { creaPiano } from "/static/metronomo.js?v=2";
+import { creaPiano } from "/static/metronomo.js?v=4";
 
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 

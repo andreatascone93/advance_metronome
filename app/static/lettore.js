@@ -1,5 +1,5 @@
 // Lettore di un libro: sfoglia il PDF e segna gli esercizi con un riquadro sulla pagina.
-import { api, apriPdf, disegnaPagina, inBlob, ritaglio, toast } from "/static/comune.js?v=2";
+import { api, apriPdf, disegnaPagina, inBlob, ritaglio, toast } from "/static/comune.js?v=4";
 
 const libro = JSON.parse(document.getElementById("dati-libro").textContent);
 const $ = id => document.getElementById(id);
@@ -161,7 +161,7 @@ function disegnaElenco() {
     const t = document.createElement("b");
     t.textContent = e.titolo;
     testo.append(t);
-    const dettagli = [e.rudimento, ...e.etichette].filter(Boolean).join(" · ");
+    const dettagli = [e.rudimento, e.genere, ...e.etichette].filter(Boolean).join(" · ");
     if (dettagli) {
       const d = document.createElement("small");
       d.textContent = dettagli;
@@ -202,6 +202,7 @@ function apriModulo(e) {
   modulo.titolo.placeholder = e ? "" : `Pag. ${stato.pagina} · es. ${libro.esercizi.filter(x => x.pagina === stato.pagina).length + 1}`;
   for (const r of modulo.querySelectorAll('input[name="categoria"]')) r.checked = r.value === ((e && e.categoria) || "");
   modulo.rudimento.value = (e && e.rudimento) || "";
+  modulo.genere.value = (e && e.genere) || "";
   modulo.etichette.value = e ? e.etichette.join(", ") : "";
   modulo.note.value = e ? e.note || "" : "";
   mostraAnteprima(e || stato.bozza);
@@ -231,6 +232,7 @@ modulo.addEventListener("submit", async ev => {
     titolo: modulo.titolo.value,
     categoria: modulo.querySelector('input[name="categoria"]:checked')?.value || null,
     rudimento: modulo.rudimento.value || null,
+    genere: modulo.genere.value || null,
     etichette: modulo.etichette.value,
     note: modulo.note.value,
   };

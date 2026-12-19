@@ -1,6 +1,6 @@
 // Pagina Studio: si compone il programma (blocchi in fila) e si avvia la sessione.
-import { api, toast } from "/static/comune.js?v=2";
-import { bloccoPredefinito, descriviBlocco, durataSecondi, esc, formattaDurata, NOMI_MODO } from "/static/programma.js?v=2";
+import { api, toast } from "/static/comune.js?v=4";
+import { bloccoPredefinito, descriviBlocco, durataSecondi, esc, formattaDurata, NOMI_MODO } from "/static/programma.js?v=4";
 
 // durata del programma intero, con le pause tra un blocco e l'altro
 const durataProgramma = p => p.blocchi.reduce((s, b) => s + durataSecondi(b), 0) + Math.max(0, p.blocchi.length - 1) * (p.pausa_tra_blocchi || 0);

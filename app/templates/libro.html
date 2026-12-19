@@ -44,6 +44,8 @@
         <div class="pannello-testa">
           <h2>Esercizi <span class="conta" id="n-esercizi">{{ libro.n_esercizi }}</span></h2>
         </div>
+        <a class="btn trova-esercizi" href="/libro/{{ libro.id }}/proposte{{ '' if n_proposte else '?avvia=1' }}">{{ icon('bacchetta') }}
+          {% if n_proposte %}Rivedi {{ n_proposte }} esercizi trovati{% else %}Trova gli esercizi in automatico{% endif %}</a>
         <p class="aiuto" id="aiuto-vuoto" {{ 'hidden' if libro.n_esercizi }}>Premi <b>Segna esercizio</b> e trascina un riquadro sulla pagina
           attorno a un esercizio: lo ritrovi poi in <a href="/esercizi">Esercizi</a> e potrai usarlo nelle sessioni di studio.</p>
         <ol class="elenco-esercizi" id="elenco"></ol>
@@ -72,6 +74,13 @@
             {% for famiglia, nomi in rudimenti %}
             <optgroup label="{{ famiglia }}">{% for n in nomi %}<option>{{ n }}</option>{% endfor %}</optgroup>
             {% endfor %}
+          </select>
+        </label>
+
+        <label class="campo"><span>Genere <i>(facoltativo)</i></span>
+          <select name="genere">
+            <option value="">Nessuno</option>
+            {% for g in generi %}<option>{{ g }}</option>{% endfor %}
           </select>
         </label>
 

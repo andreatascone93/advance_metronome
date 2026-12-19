@@ -27,7 +27,7 @@ export class Microfono {
     this.flusso = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
     });
-    await ctx.audioWorklet.addModule("/static/worklet-colpi.js?v=2");
+    await ctx.audioWorklet.addModule("/static/worklet-colpi.js?v=4");
     this.sorgente = ctx.createMediaStreamSource(this.flusso);
     this.nodo = new AudioWorkletNode(ctx, "rilevatore-colpi", { numberOfInputs: 1, numberOfOutputs: 1 });
     this.muto = ctx.createGain();

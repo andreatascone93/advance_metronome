@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% from "_macro.html" import icon, chip_categoria %}
+{% block titolo %}Esercizi trovati · {{ libro.titolo }} · {{ nome_app }}{% endblock %}
+{% block contenuto %}
+<div class="pagina pagina-proposte">
+  <div class="intestazione">
+    <div class="titoli">
+      <span class="sopratitolo">{{ chip_categoria(libro.categoria) }} Esercizi trovati in automatico</span>
+      <h1>{{ libro.titolo }}</h1>
+      <p class="sottotitolo">L'app ha cercato i righi di musica, i numeri e i titoli degli esercizi. Controlla i riquadri,
+        correggi titolo, rudimento e genere, poi aggiungi alla libreria quelli giusti. Quelli che non vuoi li scarti;
+        i riquadri da sistemare li puoi ritoccare dopo nel lettore.</p>
+    </div>
+    <div class="azioni-testa">
+      <a class="btn" href="/libro/{{ libro.id }}">{{ icon('indietro') }}Torna al libro</a>
+    </div>
+  </div>
+
+  <div class="riquadro barra-estrazione" id="barra-estrazione">
+    <div class="riga-estrazione">
+      <label class="campo in-linea"><span>Pagine</span>
+        <input type="text" id="pagine" placeholder="tutte (es. 10-40, 55)" value=""></label>
+      <button type="button" class="btn primario" id="avvia">{{ icon('bacchetta') }}<span id="avvia-testo">{{ 'Analizza di nuovo' if dati.pagine_analizzate else 'Trova gli esercizi' }}</span></button>
+      <span class="aiuto" id="info-analisi">
+        {% if dati.pagine_analizzate %}{{ dati.pagine_analizzate|length }} pagine analizzate{% if dati.ocr %} · testo letto con {{ dati.ocr }}{% endif %}{% else %}Nessuna pagina ancora analizzata{% endif %}
+      </span>
+    </div>
+    <div class="avanzamento" id="avanzamento" hidden>
+      <div class="barra"><i id="barra-avanzamento"></i></div>
+      <span id="testo-avanzamento">Preparo…</span>
+      <button type="button" class="btn leggero piccolo" id="ferma">{{ icon('stop') }}Ferma</button>
+    </div>
+  </div>
+
+  {% if dati.proposte %}
+  <div class="filtri-proposte">
+    <div class="segmenti piccoli">
+      <label><input type="radio" name="vista" value="tutte" checked>Tutte <span class="n" id="n-tutte"></span></label>
+      <label><input type="radio" name="vista" value="scelte">Scelte <span class="n" id="n-scelte"></span></label>
+      <label><input type="radio" name="vista" value="dubbie">Da controllare <span class="n" id="n-dubbie"></span></label>
+    </div>
+    <button type="button" class="btn leggero piccolo" id="scegli-tutte">{{ icon('spunta') }}Scegli tutte</button>
+    <button type="button" class="btn leggero piccolo" id="scegli-nessuna">Nessuna</button>
+  </div>
+  {% endif %}
+
+  <div id="pagine-proposte" class="pagine-proposte"></div>
+  <p class="aiuto vuoto-proposte" id="vuoto" {{ 'hidden' if dati.proposte }}>Nessuna proposta da rivedere.
+    {% if dati.pagine_analizzate %}Le proposte accettate sono già in <a href="/esercizi">Esercizi</a>.{% endif %}</p>
+
+  <div class="barra-conferma" id="barra-conferma" {{ 'hidden' if not dati.proposte }}>
+    <span><b id="n-conferma">0</b> esercizi scelti</span>
+    <button type="button" class="btn leggero pericolo" id="scarta-scelte">{{ icon('cestino') }}Scarta gli scelti</button>
+    <button type="button" class="btn primario" id="accetta">{{ icon('spunta') }}Aggiungi alla libreria</button>
+  </div>
+</div>
+
+<template id="modello-carta">
+  <li class="carta-proposta">
+    <label class="spunta-proposta"><input type="checkbox" class="scelta"><span class="num-proposta"></span></label>
+    <div class="ritaglio-proposta" role="img"></div>
+    <div class="campi-proposta">
+      <input type="text" class="titolo-proposta" aria-label="Titolo">
+      <div class="due">
+        <select class="rudimento-proposta" aria-label="Rudimento">
+          <option value="">Nessun rudimento</option>
+          {% for famiglia, nomi in rudimenti %}<optgroup label="{{ famiglia }}">{% for n in nomi %}<option>{{ n }}</option>{% endfor %}</optgroup>{% endfor %}
+        </select>
+        <select class="genere-proposta" aria-label="Genere">
+          <option value="">Nessun genere</option>
+          {% for g in generi %}<option>{{ g }}</option>{% endfor %}
+        </select>
+      </div>
+      <input type="text" class="etichette-proposta" aria-label="Etichette" placeholder="Etichette, separate da virgole">
+      <div class="piede-proposta">
+        <span class="nota-proposta"></span>
+        <button type="button" class="btn leggero piccolo unisci" title="Unisci con l'esercizio successivo della pagina">{{ icon('unisci') }}Unisci al successivo</button>
+        <button type="button" class="btn leggero piccolo pericolo scarta" title="Scarta questa proposta">{{ icon('cestino') }}</button>
+      </div>
+    </div>
+  </li>
+</template>
+<script type="application/json" id="dati-proposte">{{ dati|tojson }}</script>
+<script type="application/json" id="dati-libro">{{ libro|tojson }}</script>
+<script type="application/json" id="dati-lavoro">{{ lavoro|tojson }}</script>
+{% endblock %}
+{% block script %}
+<script type="module" src="/static/proposte.js?v={{ v }}"></script>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_macro.html" import icon %}
+{% block titolo %}Generi · {{ nome_app }}{% endblock %}
+{% block contenuto %}
+<div class="pagina">
+  <div class="intestazione">
+    <div class="titoli">
+      <span class="sopratitolo">Esercizi per stile</span>
+      <h1>Generi</h1>
+      <p class="sottotitolo">Gli esercizi divisi per genere: rock, funk, jazz, latin e gli altri. Il genere lo propone l'app
+        quando trova gli esercizi nei libri, oppure lo scegli tu nel lettore.</p>
+    </div>
+  </div>
+  <div class="griglia-generi">
+    {% for g, n in generi %}
+    <a class="riquadro genere {{ 'con' if n else 'senza' }}" href="/esercizi?genere={{ g|urlencode }}">
+      <b>{{ g }}</b>
+      <span class="conta">{{ n }}</span>
+      {% if esempi.get(g) %}
+      <span class="esempi">{% for e in esempi[g] %}<img src="/libri/{{ e.libro }}/esercizi/{{ e.id }}.png" alt="" loading="lazy">{% endfor %}</span>
+      {% endif %}
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
